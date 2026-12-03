@@ -190,3 +190,8 @@ neon deploy --env .env.local                   # apply neon.ts
   `drive.drive_configured`. Google OAuth client + token added to the gitignored `.env.local` / `backend/.env.vercel`
   (consent screen must be "In production", else sign-in is blocked and tokens expire in 7 days). Test first:
   `test_check.py`. Docs: `troubleshooting.md`.
+- **2026-12-04** — Reject button. `POST /api/jobs/{id}/reject` (permission `video.approve`) works on `rendered` and
+  `awaiting_approval` jobs: deletes the private YouTube upload (`YouTube.delete`, 404 = already gone) and sets the
+  new status `rejected` (shown under Failed on the Videos page). The dashboard asks for confirmation first. Tests
+  first: `test_api.py`, `test_youtube_delete.py`, `status.test.ts`, `JobCard.test.tsx`. Docs: `api.md`,
+  `upload-youtube.md`, `dashboard.md`.

@@ -40,6 +40,20 @@ describe("<JobCard>", () => {
     await userEvent.click(screen.getByRole("button", { name: "Approve" }));
     expect(onAction).toHaveBeenCalledWith("j1", "approve");
   });
+  it("asks before rejecting and only acts on confirm", async () => {
+    const onAction = vi.fn();
+    const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
+    render(
+      <MeContext.Provider value={me(["video.approve"])}>
+        <JobCard job={job} onAction={onAction} />
+      </MeContext.Provider>,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Reject" }));
+    expect(onAction).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Reject" }));
+    expect(onAction).toHaveBeenCalledWith("j1", "reject");
+    confirm.mockRestore();
+  });
   it("hides actions without permission and shows quota waits", () => {
     render(
       <MeContext.Provider value={me([])}>

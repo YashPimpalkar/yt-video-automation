@@ -24,6 +24,7 @@ class JobStatus(StrEnum):
     IN_DRIVE = "in_drive"  # no YouTube configured; files are in Drive
     UPLOAD_FAILED = "upload_failed"
     FAILED = "failed"
+    REJECTED = "rejected"  # reviewer said no; a private YouTube upload is deleted
 
 
 RUNNABLE = {JobStatus.QUEUED, JobStatus.RUNNING, JobStatus.UPLOAD_QUEUED}

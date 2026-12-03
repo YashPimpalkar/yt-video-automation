@@ -154,6 +154,30 @@ def approve(
     return job
 
 
+@router.post("/jobs/{job_id}/reject", response_model=JobOut)
+def reject(
+    job_id: str,
+    user: CurrentUser = Depends(require("video.approve")),
+    s: Session = Depends(get_session),
+    base: Settings = Depends(get_settings_dep),
+) -> Any:
+    """Reviewer says no: delete the private YouTube upload (if any) and mark the job rejected."""
+    job = _owned(s, job_id, user)
+    if job.status not in (JobStatus.AWAITING_APPROVAL, JobStatus.RENDERED):
+        raise HTTPException(status.HTTP_409_CONFLICT, "only rendered or private videos can be rejected")
+    if job.youtube_id:
+        from ytgen.providers.upload.youtube import YouTube
+
+        try:
+            YouTube(base).delete(job.youtube_id)
+        except Exception as e:  # surface provider errors to the dashboard
+            raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"YouTube: {e}") from e
+        job.youtube_id = None
+    job.status = JobStatus.REJECTED
+    s.commit()
+    return job
+
+
 @router.get("/jobs/{job_id}/video-url")
 def video_url(
     job_id: str,

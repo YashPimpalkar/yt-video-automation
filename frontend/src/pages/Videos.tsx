@@ -9,7 +9,7 @@ const GROUPS: Record<string, string[]> = {
   Active: ["queued", "running", "upload_queued", "waiting_quota"],
   "Needs you": ["scripted", "rendered", "awaiting_approval"],
   Done: ["published", "in_drive"],
-  Failed: ["failed", "upload_failed"],
+  Failed: ["failed", "upload_failed", "rejected"],
 };
 
 export function Videos() {

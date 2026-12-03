@@ -23,7 +23,17 @@ function JobLinks({ job }: { job: Job }) {
   );
 }
 
-const LABELS: Record<JobAction, string> = { render: "Render", upload: "Upload", approve: "Approve", retry: "Retry" };
+const LABELS: Record<JobAction, string> = {
+  render: "Render",
+  upload: "Upload",
+  approve: "Approve",
+  reject: "Reject",
+  retry: "Retry",
+};
+
+const CONFIRM: Partial<Record<JobAction, string>> = {
+  reject: "Reject this video? A private YouTube upload is deleted; this can't be undone.",
+};
 
 export function JobCard({
   job,
@@ -75,7 +85,12 @@ export function JobCard({
           </Button>
         )}
         {actions.map((a) => (
-          <Button key={a} variant={a === "retry" ? "secondary" : "primary"} disabled={busy} onClick={() => onAction(job.id, a)}>
+          <Button
+            key={a}
+            variant={a === "retry" || a === "reject" ? "secondary" : "primary"}
+            disabled={busy}
+            onClick={() => (!CONFIRM[a] || window.confirm(CONFIRM[a])) && onAction(job.id, a)}
+          >
             {LABELS[a]}
           </Button>
         ))}

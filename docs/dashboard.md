@@ -45,3 +45,6 @@ to Neon Auth trusted domains and to `CORS_ORIGINS` of the `ops` function (`neon 
 
 Tests: `npm test -w frontend` (Vitest + Testing Library): permissions, status actions, API client, token cache,
 `<Can>`, `<Shell>` nav, `<LoginForm>`, `<JobCard>`, form helpers.
+
+Job cards show **Reject** on rendered and awaiting-approval videos (needs `video.approve`, asks to confirm); rejected
+jobs are listed under **Failed**.

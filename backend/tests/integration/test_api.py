@@ -238,3 +238,48 @@ def test_provider_errors_are_502_json(ctx: tuple[TestClient, Dispatcher]) -> Non
     r = client.post("/api/scripts", json={"topic": "Moon facts", "format": "short"}, headers=h("admin"))
     assert r.status_code == 502
     assert "high demand" in r.json()["detail"]
+
+
+def _job(session_factory: sessionmaker[Session], status: JobStatus, youtube_id: str | None = None) -> str:
+    with session_factory() as s:
+        job = jobs_repo.create(s, topic="x", fmt="short", created_by="u1", status=status)
+        job.youtube_id = youtube_id
+        s.commit()
+        return job.id
+
+
+def test_reject_deletes_the_private_upload(
+    ctx: tuple[TestClient, Dispatcher],
+    session_factory: sessionmaker[Session],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from ytgen.providers.upload.youtube import YouTube
+
+    deleted: list[str] = []
+    monkeypatch.setattr(YouTube, "delete", lambda self, vid: deleted.append(vid))
+    client, _ = ctx
+    client.get("/api/me", headers=h("user"))
+    job_id = _job(session_factory, JobStatus.AWAITING_APPROVAL, "vid1")
+    assert client.post(f"/api/jobs/{job_id}/reject", headers=h("user")).status_code == 403
+    grant(client, "u1", ["video.approve"])
+    r = client.post(f"/api/jobs/{job_id}/reject", headers=h("user"))
+    assert r.status_code == 200, r.text
+    assert r.json()["status"] == "rejected" and r.json()["youtube_id"] is None
+    assert deleted == ["vid1"]
+
+
+def test_reject_rendered_video_needs_no_youtube_call(
+    ctx: tuple[TestClient, Dispatcher], session_factory: sessionmaker[Session]
+) -> None:
+    client, _ = ctx
+    job_id = _job(session_factory, JobStatus.RENDERED)
+    r = client.post(f"/api/jobs/{job_id}/reject", headers=h("admin"))
+    assert r.status_code == 200 and r.json()["status"] == "rejected"
+
+
+def test_published_video_cannot_be_rejected(
+    ctx: tuple[TestClient, Dispatcher], session_factory: sessionmaker[Session]
+) -> None:
+    client, _ = ctx
+    job_id = _job(session_factory, JobStatus.PUBLISHED, "vid1")
+    assert client.post(f"/api/jobs/{job_id}/reject", headers=h("admin")).status_code == 409

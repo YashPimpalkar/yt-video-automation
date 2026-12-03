@@ -1,7 +1,7 @@
 import { can, type MeLike, type Permission } from "./permissions";
 
 export type Tone = "green" | "amber" | "red" | "blue" | "slate";
-export type JobAction = "render" | "upload" | "approve" | "retry";
+export type JobAction = "render" | "upload" | "approve" | "reject" | "retry";
 
 const META: Record<string, { label: string; tone: Tone }> = {
   scripted: { label: "Script ready", tone: "blue" },
@@ -15,6 +15,7 @@ const META: Record<string, { label: string; tone: Tone }> = {
   in_drive: { label: "In Google Drive", tone: "green" },
   upload_failed: { label: "Upload failed", tone: "red" },
   failed: { label: "Failed", tone: "red" },
+  rejected: { label: "Rejected", tone: "red" },
 };
 
 export const TONE_CLASSES: Record<Tone, string> = {
@@ -32,8 +33,14 @@ export function statusMeta(status: string): { label: string; tone: Tone } {
 // status → actions possible in that state, each with the permission it needs (order = button order)
 const ACTIONS: Record<string, [JobAction, Permission][]> = {
   scripted: [["render", "video.render"]],
-  rendered: [["upload", "video.upload"]],
-  awaiting_approval: [["approve", "video.approve"]],
+  rendered: [
+    ["upload", "video.upload"],
+    ["reject", "video.approve"],
+  ],
+  awaiting_approval: [
+    ["approve", "video.approve"],
+    ["reject", "video.approve"],
+  ],
   failed: [["retry", "video.render"]],
   upload_failed: [
     ["upload", "video.upload"],

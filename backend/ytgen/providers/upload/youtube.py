@@ -93,6 +93,11 @@ class YouTube:
         )
         raise_for_api("youtube", resp)
 
+    def delete(self, video_id: str) -> None:
+        resp = client().delete(f"{API}/videos", params={"id": video_id}, headers=self._headers())
+        if resp.status_code != 404:  # already gone is fine
+            raise_for_api("youtube", resp)
+
 
 @register("upload", "youtube", configured=lambda s: has_scope(s, "youtube.upload"))
 def _factory(settings: Settings, pin: Pin) -> YouTube:
