@@ -28,8 +28,11 @@
 
 ## Vercel
 
-New project, Root Directory `backend/` (Python runtime picks up `api/index.py`; `vercel.json` rewrites every path to
-it; `requirements.txt` holds only the API deps; `.vercelignore` drops tests and pipeline files). Env vars:
+Project `yt-video-automation-api` (`https://yt-video-automation-api.vercel.app`), Root Directory `backend/`,
+framework preset FastAPI (it serves `app/main.py`; `api/index.py` + the `vercel.json` rewrite cover the plain Python
+preset). Vercel installs `pyproject.toml` `[project.dependencies]` only (not extras, not `requirements.txt`), so the
+API deps (FastAPI, PyJWT, boto3) live there; `requirements.txt` mirrors them (`tests/test_vercel_deps.py`).
+`.vercelignore` drops tests and pipeline files. Env vars (template: gitignored `backend/.env.vercel`):
 `DATABASE_URL`, `NEON_AUTH_BASE_URL`, `NEON_AUTH_JWKS_URL`, `ADMIN_EMAIL`, AWS/`STORAGE_BUCKET` (presigned video
 links), `GEMINI_API_KEY`, `GROQ_API_KEY` (scripts and topic ideas), `DISPATCH_MODE=github`, `GITHUB_REPO`,
 `GITHUB_DISPATCH_TOKEN`, `CORS_ORIGINS` (only needed if the dashboard calls it cross-origin).

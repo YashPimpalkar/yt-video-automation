@@ -112,4 +112,13 @@ neon deploy --env .env.local                   # apply neon.ts
   carry `size` and `best_clip` prefers files ≤ 40 MB (`MAX_CLIP_BYTES`); `S3Storage` uses 16 MB parts, 4 in parallel,
   and botocore standard retries (6). Tests first: `test_footage_common.py`, `test_pixabay_pick.py`. Docs:
   `footage.md`, `database.md`, `troubleshooting.md` (also the Neon Auth `EMAIL_NOT_VERIFIED` sign-in error).
+- **2026-12-03** — Hosted dashboard at `https://yt-video-automation-three.vercel.app` (Vercel project root
+  `frontend/`): added to Neon Auth trusted domains (`neon neon-auth domain add …`) and to the `ops` function's
+  `CORS_ORIGINS` (`neon deploy`). Backend Vercel env template written to gitignored `backend/.env.vercel`
+  (generated from `.env.local`). Still to do: backend Vercel project, then its URL in `frontend/vercel.json`.
+- **2026-12-03** — Backend on Vercel (`yt-video-automation-api`, root `backend/`, FastAPI preset) crashed with
+  `No module named 'fastapi'`: Vercel installs `pyproject.toml` core dependencies, and FastAPI/PyJWT/boto3 were only in
+  the `[api]` extra. Moved them to core (`[api]` keeps uvicorn + alembic); `requirements.txt` mirrors core. The dashboard
+  rewrite now points at `https://yt-video-automation-api.vercel.app`. Tests first: `test_vercel_deps.py`.
+  Files: `backend/pyproject.toml`, `backend/requirements.txt`, `frontend/vercel.json`. Docs: `api.md`, `dashboard.md`.
 

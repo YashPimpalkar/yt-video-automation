@@ -1,5 +1,5 @@
-# Vercel installs this for the API (light: no FFmpeg, Pillow or Google OAuth). Keep in sync with pyproject.toml
-# [project.dependencies] + [api] extra (minus uvicorn/alembic, which Vercel doesn't need).
+# Same as pyproject.toml [project.dependencies] (what Vercel installs for the API: no FFmpeg, Pillow or Google
+# OAuth). Kept in sync by tests/test_vercel_deps.py.
 pydantic[email]>=2.9
 pydantic-settings>=2.6
 sqlalchemy>=2.0.36

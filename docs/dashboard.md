@@ -28,8 +28,9 @@ Env: `frontend/.env.local` from `frontend/.env.example` (`VITE_NEON_AUTH_URL`, `
 
 ## Vercel
 
-New project, Root Directory `frontend/`, framework Vite, env vars as above. In `frontend/vercel.json` replace
-`YOUR-BACKEND.vercel.app` with the API project's domain (same-origin `/api`, so no CORS). Add the dashboard's domain
+Project `yt-video-automation` (`https://yt-video-automation-three.vercel.app`), Root Directory `frontend/`,
+framework Vite, env vars as above. `frontend/vercel.json` rewrites `/api/*` to `https://yt-video-automation-api.vercel.app`
+(same-origin `/api`, so no CORS). Add the dashboard's domain
 to Neon Auth trusted domains and to `CORS_ORIGINS` of the `ops` function (`neon deploy`).
 
 Tests: `npm test -w frontend` (Vitest + Testing Library): permissions, status actions, API client, token cache,
