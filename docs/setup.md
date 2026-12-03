@@ -23,7 +23,8 @@ file sets public DNS. See [troubleshooting.md](troubleshooting.md).
 |---|---|---|
 | `GEMINI_API_KEY` | aistudio.google.com → Get API key | script, voice |
 | `GROQ_API_KEY` | console.groq.com → API keys | fallback script, captions |
-| `PEXELS_API_KEY` | pexels.com/api | footage |
+| `PIXABAY_API_KEY` | log in at pixabay.com, key shown on pixabay.com/api/docs | footage |
+| `PEXELS_API_KEY` | pexels.com/api (new keys paused 2026-12) | footage, optional |
 | `YT_CLIENT_SECRET_JSON`, `YT_TOKEN_JSON` | Google Cloud OAuth desktop client, then `ytgen auth` | YouTube + Drive |
 | Neon vars | `neon deploy --env .env.local` writes them | DB, auth, storage, realtime |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `USER_EMAIL`, `USER_PASSWORD` | you choose | `ytgen users seed` |

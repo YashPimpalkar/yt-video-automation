@@ -48,3 +48,78 @@ def test_with_retries_retries_only_retryable() -> None:
 
     with pytest.raises(ProviderError):
         with_retries(fatal, attempts=3, base_delay=0)
+
+
+def _gemini_429(delay: str, quota_id: str) -> dict[str, object]:
+    return {
+        "error": {
+            "code": 429,
+            "status": "RESOURCE_EXHAUSTED",
+            "message": "You exceeded your current quota",
+            "details": [
+                {
+                    "@type": "type.googleapis.com/google.rpc.QuotaFailure",
+                    "violations": [{"quotaId": quota_id}],
+                },
+                {"@type": "type.googleapis.com/google.rpc.RetryInfo", "retryDelay": delay},
+            ],
+        }
+    }
+
+
+def test_gemini_retry_info_in_body_gives_retry_after() -> None:
+    with pytest.raises(QuotaExhausted) as e:
+        raise_for_api(
+            "gemini", _resp(429, _gemini_429("37s", "GenerateRequestsPerMinutePerProjectPerModel-FreeTier"))
+        )
+    assert e.value.retry_after == 37
+    with pytest.raises(QuotaExhausted) as e:
+        raise_for_api(
+            "gemini", _resp(429, _gemini_429("58346.5s", "GenerateRequestsPerDayPerProjectPerModel-FreeTier"))
+        )
+    assert e.value.retry_after == 58346.5
+
+
+def test_retry_after_header_wins_over_body() -> None:
+    with pytest.raises(QuotaExhausted) as e:
+        raise_for_api("gemini", _resp(429, _gemini_429("37s", "x"), {"retry-after": "5"}))
+    assert e.value.retry_after == 5
+
+
+def test_with_retries_waits_out_short_rate_limits_on_the_same_model(monkeypatch: pytest.MonkeyPatch) -> None:
+    slept: list[float] = []
+    monkeypatch.setattr("ytgen.providers.http.time.sleep", slept.append)
+    calls = {"n": 0}
+
+    def limited() -> str:
+        calls["n"] += 1
+        if calls["n"] < 3:
+            raise QuotaExhausted("gemini", retry_after=20)
+        return "ok"
+
+    assert with_retries(limited, attempts=4, base_delay=0) == "ok"
+    assert slept == [21, 21]  # retry_after + 1 s margin
+
+
+def test_with_retries_raises_long_or_unknown_quota_waits_at_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("ytgen.providers.http.time.sleep", lambda _s: None)
+    for retry_after in (58346.0, None):
+        calls: list[float | None] = []
+
+        def daily(ra: float | None = retry_after, seen: list[float | None] = calls) -> str:
+            seen.append(ra)
+            raise QuotaExhausted("gemini", retry_after=ra)
+
+        with pytest.raises(QuotaExhausted):
+            with_retries(daily, attempts=4, base_delay=0)
+        assert len(calls) == 1
+
+
+def test_with_retries_gives_up_after_attempts_on_short_limits(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("ytgen.providers.http.time.sleep", lambda _s: None)
+
+    def always() -> str:
+        raise QuotaExhausted("gemini", retry_after=10)
+
+    with pytest.raises(QuotaExhausted):
+        with_retries(always, attempts=3, base_delay=0)

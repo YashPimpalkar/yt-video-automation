@@ -12,3 +12,5 @@
 | Uploads stay private | Google API audit not done | review mode + approve, or request the audit |
 | Ops function "Invalid Realtime secret" | secret not in function env | `REALTIME_SECRET` in `neon.ts`, redeploy |
 | `alembic` can't find `script_location` | wrong working dir | image sets `YTGEN_HOME=/app` |
+| Pexels "new API key issuance is paused" | Pexels stopped issuing keys | use Pixabay (default); see [footage.md](footage.md) |
+| Pixabay 429 | 100 requests/min limit | job pauses and resumes automatically |

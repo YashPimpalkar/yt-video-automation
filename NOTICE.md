@@ -11,4 +11,5 @@ Ideas (not code copies) were taken from these open-source projects; thanks to th
 - [AgriciDaniel/claude-youtube](https://github.com/AgriciDaniel/claude-youtube) — hook, retention and Shorts
   guidance used in `backend/ytgen/prompts/`.
 
-Stock footage: [Pexels](https://www.pexels.com) (Pexels license; the API asks for attribution where possible).
+Stock footage: [Pixabay](https://pixabay.com) (Pixabay Content License) or [Pexels](https://www.pexels.com)
+(Pexels license). Both appreciate a credit, e.g. "Footage: Pixabay" in the video description.

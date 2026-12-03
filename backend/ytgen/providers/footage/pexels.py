@@ -1,3 +1,5 @@
+"""Pexels video search (needs PEXELS_API_KEY; Pexels paused new keys in 2026-12)."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -7,36 +9,32 @@ from typing import Any
 from ytgen.core.config import Settings
 from ytgen.core.errors import ProviderError
 from ytgen.core.models import ClipChoice, Pin
+from ytgen.providers.footage.common import Candidate, best_clip, download, query_variants
 from ytgen.providers.http import client, raise_for_api, with_retries
 from ytgen.providers.registry import register
 
 SEARCH = "https://api.pexels.com/videos/search"
-TARGET_SHORT_SIDE = 1080
+
+
+def candidates(videos: list[dict[str, Any]]) -> list[Candidate]:
+    return [
+        Candidate(
+            str(v.get("id")),
+            f.get("link") or "",
+            f.get("width") or 0,
+            f.get("height") or 0,
+            float(v.get("duration") or 0),
+        )
+        for v in videos
+        for f in v.get("video_files", [])
+        if f.get("file_type", "video/mp4") == "video/mp4"
+    ]
 
 
 def pick_clip(
     videos: list[dict[str, Any]], orientation: str, min_seconds: float, exclude: set[str]
 ) -> ClipChoice | None:
-    """Best file in one pass: long enough > right orientation > short side closest to 1080 px."""
-    best: tuple[tuple[bool, bool, int], ClipChoice] | None = None
-    for video in videos:
-        vid = str(video.get("id"))
-        if vid in exclude:
-            continue
-        duration = float(video.get("duration") or 0)
-        for f in video.get("video_files", []):
-            w, h = f.get("width") or 0, f.get("height") or 0
-            if not w or not h or f.get("file_type", "video/mp4") != "video/mp4":
-                continue
-            portrait = h > w
-            score = (
-                duration >= min_seconds,
-                portrait == (orientation == "portrait"),
-                -abs(min(w, h) - TARGET_SHORT_SIDE),
-            )
-            if best is None or score > best[0]:
-                best = (score, ClipChoice(id=vid, url=f["link"], width=w, height=h, duration=duration))
-    return best[1] if best else None
+    return best_clip(candidates(videos), orientation, min_seconds, exclude)
 
 
 @dataclass
@@ -56,20 +54,13 @@ class Pexels:
         return with_retries(call)
 
     def find_clip(self, query: str, orientation: str, min_seconds: float, exclude: set[str]) -> ClipChoice:
-        words = query.split()
-        for q in dict.fromkeys(
-            [query, " ".join(words[:2]), words[0] if words else "", "abstract background"]
-        ):
-            if q and (choice := pick_clip(self._search(q, orientation), orientation, min_seconds, exclude)):
+        for q in query_variants(query):
+            if choice := pick_clip(self._search(q, orientation), orientation, min_seconds, exclude):
                 return choice
         raise ProviderError("pexels", f"no clip for '{query}'")
 
     def download(self, choice: ClipChoice, out: Path) -> None:
-        with client().stream("GET", choice.url) as resp:
-            raise_for_api("pexels", resp)
-            with out.open("wb") as fh:
-                for chunk in resp.iter_bytes(1 << 20):
-                    fh.write(chunk)
+        download("pexels", choice.url, out)
 
 
 @register("footage", "pexels", configured=lambda s: bool(s.pexels_api_key))

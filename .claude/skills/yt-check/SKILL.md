@@ -1,6 +1,6 @@
 ---
 name: yt-check
-description: Check that every service the YouTube video pipeline needs (Gemini, Groq, Pexels, YouTube, Drive, database) is configured and reachable, and explain what to fix. Use when asked "is everything working", before a run, or when jobs fail.
+description: Check that every service the YouTube video pipeline needs (Gemini, Groq, Pixabay footage, YouTube, Drive, database) is configured and reachable, and explain what to fix. Use when asked "is everything working", before a run, or when jobs fail.
 ---
 
 1. From the repo root run `docker compose --profile tools run --rm cli check`. It prints one line per service (ok / not configured / error) and saves

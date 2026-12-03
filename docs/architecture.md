@@ -27,7 +27,7 @@ flowchart LR
   W --> PG
   W --> S3
   W --> LLM[Gemini / Groq]
-  W --> PX[Pexels]
+  W --> PX[Pixabay]
   W --> YT[YouTube]
   W --> GD[Google Drive]
 ```
@@ -36,7 +36,7 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-  T[topic] --> SC[script<br/>LLM] --> V[voice<br/>TTS per scene] --> F[footage<br/>Pexels] --> C[captions<br/>Whisper] --> R[render<br/>one FFmpeg pass] --> TH[thumbnail] --> U[upload<br/>YouTube → Drive]
+  T[topic] --> SC[script<br/>LLM] --> V[voice<br/>TTS per scene] --> F[footage<br/>Pixabay] --> C[captions<br/>Whisper] --> R[render<br/>one FFmpeg pass] --> TH[thumbnail] --> U[upload<br/>YouTube → Drive]
 ```
 
 Each stage is a function in `backend/ytgen/stages/work.py`, picked from `STAGES` in `services/pipeline.py`. A job keeps

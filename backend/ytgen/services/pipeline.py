@@ -48,7 +48,7 @@ def run_job(job_id: str, ctx: Context) -> JobStatus | None:
         job = s.get(Job, job_id)
         if job is None or not _startable(job, ctx):
             return None
-        settings = settings_store.effective(ctx.settings, s)
+        settings = settings_store.effective(ctx.settings, s).model_copy(update=ctx.overrides)
         if job.status == JobStatus.UPLOAD_QUEUED:
             job.artifacts = dict(job.artifacts or {}) | {"flags": {"upload_requested": True}}
         job.status, job.resume_at, job.waiting_api, job.error = JobStatus.RUNNING, None, None, None

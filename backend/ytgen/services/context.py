@@ -74,3 +74,5 @@ class Context:
     providers: Providers
     media: Any
     clock: Callable[[], datetime] = utcnow
+    # Applied after dashboard settings, e.g. `ytgen run --no-upload` → {"upload_targets": ""}.
+    overrides: dict[str, Any] = field(default_factory=dict)

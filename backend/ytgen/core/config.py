@@ -60,6 +60,7 @@ class Settings(BaseSettings):
     gemini_api_key: str | None = None
     groq_api_key: str | None = None
     pexels_api_key: str | None = None
+    pixabay_api_key: str | None = None
     yt_client_secret_json: str | None = None
     yt_token_json: str | None = None
 
@@ -67,7 +68,7 @@ class Settings(BaseSettings):
     llm_providers: str = "gemini:gemini-3.5-flash,groq:openai/gpt-oss-120b"
     tts_providers: str = "gemini:gemini-3.8-flash-tts:Kore,groq:canopylabs/orpheus-v1-english:troy,piper"
     captions_providers: str = "groq:whisper-large-v3-turbo,local:base"
-    footage_provider: str = "pexels"
+    footage_provider: str = "pixabay"  # pixabay | pexels | veo
     veo_model: str | None = None  # e.g. veo-3.1-generate-preview; paid, off by default
     upload_targets: str = "youtube,drive"
 

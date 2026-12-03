@@ -226,3 +226,29 @@ def test_script_stage_falls_back_when_first_llm_is_down(
     job = get(session_factory, job_id)
     assert job.status == JobStatus.AWAITING_APPROVAL
     assert job.pinned["llm"]["provider"] == "groq"
+
+
+def test_run_overrides_win_over_dashboard_settings(
+    settings: Settings, session_factory: sessionmaker[Session], tmp_path: Path
+) -> None:
+    """`ytgen run --no-upload` must never upload, even when an admin saved upload targets on the dashboard."""
+    from dataclasses import replace
+
+    from ytgen.db.repositories import settings_store
+
+    with session_factory() as s:
+        settings_store.save(s, {"upload_targets": "youtube,drive"})
+        s.commit()
+    calls = Calls()
+    ctx = make_ctx(
+        settings,
+        session_factory,
+        tmp_path,
+        calls,
+        youtube=FakeUploader("youtube", calls),
+        drive=FakeUploader("drive", calls),
+    )
+    job_id = new_job(session_factory)
+    run_job(job_id, replace(ctx, overrides={"upload_targets": ""}))
+    assert not [c for c in calls.log if c[0] == "upload"]
+    assert ctx.storage.exists(f"jobs/{job_id}/final.mp4")

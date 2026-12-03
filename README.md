@@ -10,7 +10,7 @@ the same model. A dashboard with sign-in and per-user permissions controls it.
 | API | FastAPI | Vercel |
 | Dashboard | Vite + React + TypeScript + Tailwind | Vercel |
 | DB, auth, files, realtime, cron | Neon (Postgres, Auth, Object Storage, Realtime, Functions) | Neon free plan |
-| AI | Gemini (script, voice), Groq (fallback script, Whisper captions), Pexels (footage) | free tiers |
+| AI | Gemini (script, voice), Groq (fallback script, Whisper captions), Pixabay (footage) | free tiers |
 
 ## Quick start
 

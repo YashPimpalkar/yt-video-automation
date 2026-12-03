@@ -3,7 +3,12 @@
 - Quota keys are `provider:model` (`services/pinning.py::quota_key`), so one model running out doesn't block another.
 - First use of a role on a job pins the first configured, unblocked model (`choose`). If that model fails **before
   producing anything**, the next is tried (`first_success`). After that the pin never changes.
-- `QuotaExhausted` on a pinned model → the key is blocked in `quota_blocks` until `next_reset` (`services/quota.py`:
+- How long to wait comes from the API: a `Retry-After` header, else Google's `google.rpc.RetryInfo.retryDelay` in the
+  error body (`providers/http.py`). Gemini's free tier has per-minute and per-day limits on the same 429; the
+  `retryDelay` tells them apart (≈ 40 s vs. hours until midnight Pacific).
+- **Short waits (≤ 90 s) are waited out in place** by `with_retries` on the same model — no pause, no block. TTS is
+  sequential per scene, so a 10-requests-per-minute voice just slows the run down.
+- `QuotaExhausted` on a pinned model with a longer (or unknown) wait → the key is blocked in `quota_blocks` until `next_reset` (`services/quota.py`:
   `Retry-After` if given; Gemini/YouTube/Drive at midnight Pacific; others +1 h) and the job goes `waiting_quota` with
   `resume_at`, keeping its stage.
 - Every tick (`services/scheduler.py`) runs due jobs first. While Gemini is blocked, new videos pin Groq; paused

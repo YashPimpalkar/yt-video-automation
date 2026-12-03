@@ -1,6 +1,16 @@
 # Footage
 
-`stage_footage` with `FOOTAGE_PROVIDER=pexels`: one search per scene `search_query` (broadened to fewer words if
-empty), best clip picked in one pass by orientation, duration ≥ scene length and resolution
-(`footage/pexels.py::pick_clip`). Picks are sequential (cheap); downloads run with `DOWNLOAD_CONCURRENCY`.
-`veo` generates clips instead (paid, untested).
+`stage_footage` uses `FOOTAGE_PROVIDER` (default `pixabay`; `pexels` if you already have a key; `veo` paid,
+untested). One search per scene `search_query`; if nothing fits, shorter versions of the query and finally
+"abstract background" (`footage/common.py::query_variants`). The best file is picked in one pass
+(`common.py::best_clip`): long enough for the scene > right orientation > short side closest to 1080 px.
+Providers only turn their API response into `Candidate`s, so a new source is one small file.
+Picks are sequential (cheap); downloads run with `DOWNLOAD_CONCURRENCY`.
+
+| Provider | Key | Notes |
+|---|---|---|
+| `pixabay` | `PIXABAY_API_KEY` — log in at pixabay.com, the key is shown on pixabay.com/api/docs | no orientation filter (scored instead); 100 requests/60 s → 429 pauses the job; key travels in the URL, so `ytgen` never logs request URLs |
+| `pexels` | `PEXELS_API_KEY` | Pexels paused new API keys (2026-12) |
+
+Tests: `tests/unit/test_footage_common.py`, `test_pixabay_pick.py`, `test_pexels_pick.py`,
+`tests/integration/test_providers_http.py`.

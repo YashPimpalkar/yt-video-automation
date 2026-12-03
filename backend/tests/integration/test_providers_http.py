@@ -14,6 +14,7 @@ from tests.integration.fakes import SCRIPT
 from ytgen.core.errors import QuotaExhausted
 from ytgen.core.models import Script
 from ytgen.providers.footage.pexels import Pexels
+from ytgen.providers.footage.pixabay import Pixabay
 from ytgen.providers.llm.gemini import GeminiLLM
 from ytgen.providers.llm.openai_compat import GROQ_BASE, ChatLLM
 from ytgen.providers.tts.gemini import GeminiTTS
@@ -112,3 +113,44 @@ def test_pexels_broadens_query_when_nothing_found(tmp_path: Path) -> None:
     out = tmp_path / "c.mp4"
     p.download(choice, out)
     assert out.read_bytes() == b"mp4data"
+
+
+@respx.mock
+def test_pixabay_sends_key_broadens_query_and_downloads(tmp_path: Path) -> None:
+    seen: list[str] = []
+
+    def search(request: httpx.Request) -> httpx.Response:
+        assert request.url.params["key"] == "pk"
+        seen.append(request.url.params["q"])
+        if request.url.params["q"] == "astronaut moon surface":
+            return httpx.Response(200, json={"total": 0, "totalHits": 0, "hits": []})
+        hit = {
+            "id": 42,
+            "duration": 11,
+            "videos": {
+                "large": {"url": "https://cdn/42/l.mp4", "width": 3840, "height": 2160},
+                "medium": {"url": "https://cdn/42/m.mp4", "width": 1920, "height": 1080},
+            },
+        }
+        return httpx.Response(200, json={"total": 1, "totalHits": 1, "hits": [hit]})
+
+    respx.get("https://pixabay.com/api/videos/").mock(side_effect=search)
+    respx.get("https://cdn/42/m.mp4").mock(return_value=httpx.Response(200, content=b"mp4data"))
+    p = Pixabay("pk")
+    choice = p.find_clip("astronaut moon surface", "landscape", 5, set())
+    assert seen == ["astronaut moon surface", "astronaut moon"]
+    assert (choice.id, choice.width, choice.height) == ("42", 1920, 1080)
+    out = tmp_path / "c.mp4"
+    p.download(choice, out)
+    assert out.read_bytes() == b"mp4data"
+
+
+@respx.mock
+def test_pixabay_rate_limit_is_quota() -> None:
+    respx.get("https://pixabay.com/api/videos/").mock(
+        return_value=httpx.Response(429, text="API rate limit exceeded", headers={"Retry-After": "60"})
+    )
+    with pytest.raises(QuotaExhausted) as e:
+        Pixabay("pk").find_clip("sky", "portrait", 5, set())
+    assert e.value.api == "pixabay"
+    assert e.value.retry_after == 60

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+from dataclasses import replace
 from typing import Any
 
 import typer
@@ -47,11 +48,18 @@ def _echo(data: Any) -> None:
     typer.echo(json.dumps(data, indent=2, default=str))
 
 
-@app.callback()
-def _main(verbose: bool = typer.Option(False, "--verbose", "-v")) -> None:
+def setup_logging(verbose: bool) -> None:
     logging.basicConfig(
         level=logging.DEBUG if verbose else logging.INFO, format="%(levelname)s %(name)s: %(message)s"
     )
+    # httpx logs every request URL at INFO; Pixabay takes its key in the URL and Actions logs are public.
+    for name in ("httpx", "httpcore"):
+        logging.getLogger(name).setLevel(logging.WARNING)
+
+
+@app.callback()
+def _main(verbose: bool = typer.Option(False, "--verbose", "-v")) -> None:
+    setup_logging(verbose)
 
 
 @app.command()
@@ -94,10 +102,9 @@ def run(topic: str, fmt: str = typer.Option("short", "--format"), no_upload: boo
     """Make one video now (foreground)."""
     from ytgen.services.pipeline import run_job
 
-    settings = get_settings()
+    ctx = build_context(get_settings())
     if no_upload:
-        settings = settings.model_copy(update={"upload_targets": ""})
-    ctx = build_context(settings)
+        ctx = replace(ctx, overrides={"upload_targets": ""})
     with ctx.sessions() as s:
         job = jobs_repo.create(s, topic=topic, fmt=fmt, created_by=None, status=JobStatus.QUEUED)
         s.commit()

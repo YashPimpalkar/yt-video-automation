@@ -192,8 +192,14 @@ def stage_thumbnail(r: Run) -> None:
     r.record("files", "thumbnail", r.save("thumb.jpg", out))
 
 
+def _uploaders(r: Run) -> dict[str, Any]:
+    """Configured uploaders limited to the job's effective UPLOAD_TARGETS (dashboard settings, overrides)."""
+    wanted = set(r.settings.upload_target_list)
+    return {t: u for t, u in r.ctx.providers.uploaders.items() if t in wanted}
+
+
 def _drive_copy(r: Run, video: Path, thumb: Path | None) -> bool:
-    uploader = r.ctx.providers.uploaders.get("drive")
+    uploader = _uploaders(r).get("drive")
     if uploader is None or r.job.drive_url:
         return bool(r.job.drive_url)
     try:
@@ -208,7 +214,7 @@ def _drive_copy(r: Run, video: Path, thumb: Path | None) -> bool:
 def stage_upload(r: Run) -> JobStatus:
     if r.settings.require_upload_request and not r.artifacts("flags").get("upload_requested"):
         raise Halt(JobStatus.RENDERED)
-    ups = r.ctx.providers.uploaders
+    ups = _uploaders(r)
     plan = plan_upload("youtube" in ups, "drive" in ups, r.settings.publish_mode, r.settings.drive_backup)
     video = r.local("final.mp4")
     thumb = r.local("thumb.jpg") if "thumbnail" in r.artifacts("files") else None

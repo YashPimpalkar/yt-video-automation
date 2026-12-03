@@ -1,10 +1,11 @@
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass, field
 
 from sqlalchemy.orm import Session, sessionmaker
 
-from ytgen.cli import seed_users
+from ytgen.cli import seed_users, setup_logging
 from ytgen.db.repositories import users as users_repo
 
 
@@ -41,3 +42,9 @@ def test_seed_is_idempotent_for_existing_auth_users(session_factory: sessionmake
     with session_factory() as s:
         result = seed_users(s, admin, [("boss@example.com", "pw-123456", "admin")])
     assert result == {"boss@example.com": "exists in Neon Auth (will be admin on first sign-in)"}
+
+
+def test_request_urls_are_not_logged_because_some_carry_api_keys() -> None:
+    setup_logging(verbose=True)
+    assert logging.getLogger("httpx").getEffectiveLevel() >= logging.WARNING
+    assert logging.getLogger("httpcore").getEffectiveLevel() >= logging.WARNING

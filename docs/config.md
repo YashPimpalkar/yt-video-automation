@@ -12,9 +12,10 @@ Read by `backend/ytgen/core/config.py` (`Settings`) from env, then `.env.local`,
 | `LLM_PROVIDERS` ✎ | `gemini:gemini-3.5-flash,groq:openai/gpt-oss-120b` | priority list `provider:model` |
 | `TTS_PROVIDERS` ✎ | `gemini:gemini-3.8-flash-tts:Kore,groq:canopylabs/orpheus-v1-english:troy,piper` | `provider:model:voice` |
 | `CAPTIONS_PROVIDERS` ✎ | `groq:whisper-large-v3-turbo,local:base` | word timestamps |
-| `FOOTAGE_PROVIDER` ✎ | `pexels` | `pexels` or `veo` (paid) |
+| `FOOTAGE_PROVIDER` ✎ | `pixabay` | `pixabay`, `pexels` or `veo` (paid) |
+| `PIXABAY_API_KEY` / `PEXELS_API_KEY` | — | footage keys |
 | `VEO_MODEL` | — | only for `veo` |
-| `UPLOAD_TARGETS` ✎ | `youtube,drive` | tried in order |
+| `UPLOAD_TARGETS` ✎ | `youtube,drive` | tried in order; read per job, so a dashboard change applies to the next upload. `ytgen run --no-upload` overrides it (`Context.overrides`) |
 | `FORMATS` ✎ | `short,long` | formats auto mode makes |
 | `PUBLISH_MODE` ✎ | `review` | `review` = private + approve; `auto` = public |
 | `REQUIRE_UPLOAD_REQUEST` ✎ | `false` | stop at `rendered` until someone clicks Upload |
@@ -24,7 +25,7 @@ Read by `backend/ytgen/core/config.py` (`Settings`) from env, then `.env.local`,
 | `LANGUAGE` ✎ | `en` | script + voice language |
 | `SYNTHETIC_MEDIA` ✎ | `false` | YouTube "altered or synthetic" flag |
 | `MUSIC_VOLUME` ✎ | `0.12` | background music from `backend/assets/music/` |
-| `DOWNLOAD_CONCURRENCY` | `4` | parallel Pexels downloads |
+| `DOWNLOAD_CONCURRENCY` | `4` | parallel footage downloads |
 | `TICK_BUDGET_MINUTES` | `300` | stop starting jobs after this in one tick |
 | `NEON_AUTH_BASE_URL`, `NEON_AUTH_JWKS_URL` | — | JWT verification |
 | `ADMIN_EMAIL` | — | this email is always admin |

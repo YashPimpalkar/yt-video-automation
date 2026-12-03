@@ -33,7 +33,7 @@ function SettingsForm({ initial }: { initial: Values }) {
         <Select label="Publish mode" options={["review", "auto"]} value={String(values.publish_mode)} onChange={(e) => set("publish_mode", e.target.value)} />
         <Select label="Drive backup" options={["fallback", "always"]} value={String(values.drive_backup)} onChange={(e) => set("drive_backup", e.target.value)} />
         <Field label="Videos per day" type="number" min={0} max={20} value={Number(values.videos_per_day)} onChange={(e) => set("videos_per_day", Number(e.target.value))} />
-        <Select label="Footage" options={["pexels", "veo"]} value={String(values.footage_provider)} onChange={(e) => set("footage_provider", e.target.value)} />
+        <Select label="Footage" options={["pixabay", "pexels", "veo"]} value={String(values.footage_provider)} onChange={(e) => set("footage_provider", e.target.value)} />
         <Field label="Music volume" type="number" step={0.01} min={0} max={1} value={Number(values.music_volume)} onChange={(e) => set("music_volume", Number(e.target.value))} />
         <div className="flex flex-col justify-end gap-2">
           <Checkbox label="Wait for an upload request" checked={Boolean(values.require_upload_request)} onChange={(v) => set("require_upload_request", v)} />

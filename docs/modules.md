@@ -15,7 +15,8 @@ provider; nothing else names a provider. To add one: write the class implementin
 | tts | `piper` | `tts/piper.py` | yes, local | needs `piper` extra + voice model |
 | captions | `groq` | `captions/groq_whisper.py` | yes | word timestamps |
 | captions | `local` | `captions/local_whisper.py` | yes, local | faster-whisper (`local-whisper` extra) |
-| footage | `pexels` | `footage/pexels.py` | yes | best-fit clip per scene |
+| footage | `pixabay` | `footage/pixabay.py` | yes | default; key in URL, 100 req/min |
+| footage | `pexels` | `footage/pexels.py` | yes | new keys paused (2026-12) |
 | footage | `veo` | `footage/veo.py` | paid | untested, off |
 | upload | `youtube` | `upload/youtube.py` | yes | resumable upload |
 | upload | `drive` | `upload/drive.py` | yes | `drive.file` scope |

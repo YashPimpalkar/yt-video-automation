@@ -93,3 +93,19 @@ neon deploy --env .env.local                   # apply neon.ts
   `github-actions.md`, `api.md`.
 - **2026-12-03** — Project Claude skills `yt-check`, `yt-topics`, `yt-run`, `yt-approve`; README, NOTICE (credits for
   referenced GitHub projects), `backend/.env.example`. Docs: `skills.md`.
+- **2026-12-03** — Footage default switched to **Pixabay** (`providers/footage/pixabay.py`) because Pexels paused new
+  API keys. Shared clip scoring, query broadening and download moved to `providers/footage/common.py` (Pexels uses it
+  too). `ytgen` no longer logs request URLs (`cli.setup_logging` sets httpx/httpcore to WARNING) because Pixabay
+  takes the key in the URL and Actions logs are public. Health check reports `footage` for the selected provider.
+  New secret `PIXABAY_API_KEY` (pipeline.yml). Tests first: `test_footage_common.py`, `test_pixabay_pick.py`,
+  `test_providers_http.py`, `test_check.py`, `test_cli.py`. Docs: `footage.md`, `modules.md`, `config.md`,
+  `setup.md`, `github-actions.md`, `architecture.md`, `troubleshooting.md`, NOTICE, README.
+- **2026-12-03** — Quota fixes found by the first real render: Gemini's 429 carries the wait in
+  `google.rpc.RetryInfo.retryDelay` (body, no header), which was ignored, so a per-minute TTS limit blocked the voice
+  until midnight Pacific. Now parsed in `providers/http.py`; waits ≤ 90 s (`SHORT_QUOTA_WAIT`) are slept out in
+  `with_retries` on the same model; longer ones still pause the job. Also: upload targets are read from the job's
+  effective settings (`stages/work.py::_uploaders`) — dashboard changes to `UPLOAD_TARGETS` were ignored, and
+  `ytgen run --no-upload` could have uploaded once targets were saved on the dashboard (`Context.overrides`, applied
+  after DB settings). Tests first: `test_http_errors.py`, `test_pipeline.py`; conftest stubs real sleeps.
+  Docs: `quota-resume.md`, `config.md`.
+

@@ -11,12 +11,19 @@ from ytgen.core.config import Settings
 from ytgen.providers.http import client
 from ytgen.providers.upload.google_oauth import access_token, has_scope
 
+_FOOTAGE_KEYS = {"pixabay": "pixabay_api_key", "pexels": "pexels_api_key", "veo": "gemini_api_key"}
+
+
+def _footage_configured(s: Settings) -> bool:
+    key = _FOOTAGE_KEYS.get(s.footage_provider)
+    return bool(key and getattr(s, key))
+
 
 def configured_summary(s: Settings) -> dict[str, bool]:
     return {
         "gemini": bool(s.gemini_api_key),
         "groq": bool(s.groq_api_key),
-        "pexels": bool(s.pexels_api_key),
+        "footage": _footage_configured(s),
         "youtube": has_scope(s, "youtube.upload"),
         "drive": has_scope(s, "drive.file"),
         "storage": bool(s.aws_endpoint_url_s3),
@@ -43,10 +50,15 @@ def _checks(s: Settings) -> dict[str, Callable[[], str]]:
         checks["groq"] = lambda: _get(
             "https://api.groq.com/openai/v1/models", {"Authorization": f"Bearer {gk}"}
         )
-    if s.pexels_api_key:
+    if s.pexels_api_key and s.footage_provider == "pexels":
         pk = s.pexels_api_key
         checks["pexels"] = lambda: _get(
             "https://api.pexels.com/videos/search", {"Authorization": pk}, {"query": "sky", "per_page": 1}
+        )
+    if s.pixabay_api_key and s.footage_provider == "pixabay":
+        xk = s.pixabay_api_key
+        checks["pixabay"] = lambda: _get(
+            "https://pixabay.com/api/videos/", {}, {"key": xk, "q": "sky", "per_page": 3}
         )
     if has_scope(s, "youtube.upload") or has_scope(s, "drive.file"):
         checks["google"] = lambda: "ok" if access_token(s) else "no token"

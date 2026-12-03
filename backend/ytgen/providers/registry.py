@@ -54,7 +54,7 @@ def names(role: str) -> list[str]:
 def load_all() -> None:
     """Import every provider module so their @register calls run."""
     from ytgen.providers.captions import groq_whisper, local_whisper  # noqa: F401
-    from ytgen.providers.footage import pexels, veo  # noqa: F401
+    from ytgen.providers.footage import pexels, pixabay, veo  # noqa: F401
     from ytgen.providers.llm import gemini, openai_compat  # noqa: F401
     from ytgen.providers.tts import gemini as tts_gemini  # noqa: F401
     from ytgen.providers.tts import groq_orpheus, piper  # noqa: F401
