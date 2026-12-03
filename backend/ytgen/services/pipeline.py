@@ -8,6 +8,7 @@ from datetime import timedelta
 
 from ytgen.core.errors import NoProviderAvailable, QuotaExhausted
 from ytgen.core.models import RUNNABLE, JobStatus, Stage, next_stage
+from ytgen.db.repositories import jobs as jobs_repo
 from ytgen.db.repositories import quota as quota_repo
 from ytgen.db.repositories import settings_store
 from ytgen.db.tables import Job, as_utc
@@ -48,11 +49,13 @@ def run_job(job_id: str, ctx: Context) -> JobStatus | None:
         job = s.get(Job, job_id)
         if job is None or not _startable(job, ctx):
             return None
+        upload_requested = job.status == JobStatus.UPLOAD_QUEUED
+        if not jobs_repo.claim(s, job, ctx.clock()):
+            return None  # another run is working on it
         settings = settings_store.effective(ctx.settings, s).model_copy(update=ctx.overrides)
-        if job.status == JobStatus.UPLOAD_QUEUED:
+        if upload_requested:
             job.artifacts = dict(job.artifacts or {}) | {"flags": {"upload_requested": True}}
-        job.status, job.resume_at, job.waiting_api, job.error = JobStatus.RUNNING, None, None, None
-        s.commit()
+            s.commit()
         workdir = settings.work_dir / job.id
         workdir.mkdir(parents=True, exist_ok=True)
         run = Run(job, ctx, settings, s, workdir)

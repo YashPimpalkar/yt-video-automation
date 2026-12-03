@@ -55,6 +55,7 @@ stateDiagram-v2
   running --> rendered: render done (upload needs a request)
   rendered --> upload_queued: upload
   upload_queued --> running
+  note right of running: one run per job (atomic claim); taken over only after 2 h idle
   running --> awaiting_approval: review mode, uploaded private
   awaiting_approval --> published: approve
   running --> published: auto mode

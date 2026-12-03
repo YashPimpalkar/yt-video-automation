@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import timedelta
 from pathlib import Path
 from typing import Any
@@ -252,3 +253,62 @@ def test_run_overrides_win_over_dashboard_settings(
     run_job(job_id, replace(ctx, overrides={"upload_targets": ""}))
     assert not [c for c in calls.log if c[0] == "upload"]
     assert ctx.storage.exists(f"jobs/{job_id}/final.mp4")
+
+
+def _set(session_factory: sessionmaker[Session], job_id: str, **values: Any) -> None:
+    with session_factory() as s:
+        job = jobs_repo.get(s, job_id)
+        for k, v in values.items():
+            setattr(job, k, v)
+        s.commit()
+
+
+def test_running_job_is_not_started_twice(
+    settings: Settings, session_factory: sessionmaker[Session], tmp_path: Path
+) -> None:
+    # Two runs of one job wrote final.mp4 at the same time and the video came out unplayable.
+    calls = Calls()
+    ctx = make_ctx(settings, session_factory, tmp_path, calls)
+    job_id = new_job(session_factory)
+    _set(session_factory, job_id, status=JobStatus.RUNNING, updated_at=NOW - timedelta(minutes=30))
+    assert run_job(job_id, ctx) is None
+    assert get(session_factory, job_id).stage == Stage.SCRIPT and not calls.log
+
+
+def test_stale_running_job_is_recovered(
+    settings: Settings, session_factory: sessionmaker[Session], tmp_path: Path
+) -> None:
+    calls = Calls()
+    ctx = make_ctx(settings, session_factory, tmp_path, calls)
+    job_id = new_job(session_factory)
+    _set(session_factory, job_id, status=JobStatus.RUNNING, updated_at=NOW - timedelta(hours=3))
+    assert run_job(job_id, ctx) is not None
+    assert get(session_factory, job_id).stage != Stage.SCRIPT
+
+
+def test_claim_fails_when_another_run_claimed_first(session_factory: sessionmaker[Session]) -> None:
+    job_id = new_job(session_factory)
+    with session_factory() as a:
+        job = jobs_repo.get(a, job_id)
+        assert job is not None
+        _set(session_factory, job_id, status=JobStatus.RUNNING)  # the other run wins the race
+        assert jobs_repo.claim(a, job, NOW) is False
+    with session_factory() as b:
+        job = jobs_repo.get(b, job_id)
+        assert job is not None
+        assert jobs_repo.claim(b, job, NOW) is False  # running and fresh: not claimable either
+
+
+def test_failed_render_leaves_no_partial_final_mp4(
+    settings: Settings, session_factory: sessionmaker[Session], tmp_path: Path
+) -> None:
+    class Crashing(FakeMedia):
+        def render(self, **kwargs: Any) -> None:
+            Path(kwargs["out"]).write_bytes(b"half")
+            raise RuntimeError("ffmpeg killed")
+
+    ctx = replace(make_ctx(settings, session_factory, tmp_path, Calls()), media=Crashing())
+    job_id = new_job(session_factory)
+    run_job(job_id, ctx)
+    assert get(session_factory, job_id).stage == Stage.RENDER
+    assert not (settings.work_dir / job_id / "final.mp4").exists()

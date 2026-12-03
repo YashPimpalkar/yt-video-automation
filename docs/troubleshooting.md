@@ -19,3 +19,4 @@
 | Pixabay 429 | 100 requests/min limit | job pauses and resumes automatically |
 | Sign-in says "Email verification required" (`EMAIL_NOT_VERIFIED`) | Neon Auth "Verify email at signup" is on | turn it off in Neon Console → Auth → Settings, or verify the address |
 | Footage stage: "Connection was closed" from the storage endpoint | very large clip (> 100 MB) | clips ≤ 40 MB are preferred now; `ytgen retry <job>` |
+| Preview shows the length but stays black; ffprobe: `Invalid NAL unit size` | two runs of one job rendered `final.mp4` at once (fixed 2026-12-03: jobs are claimed atomically) | `ytgen retry <job>` from the render stage, or re-render and re-upload `final.mp4` |

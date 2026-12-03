@@ -172,3 +172,11 @@ neon deploy --env .env.local                   # apply neon.ts
   Data fix: 3 queued jobs pinned to Groq Orpheus with no voiced scene had the TTS pin cleared (rule 10); they pin a
   working voice when they reach the voice stage. Tests first: `test_storage_presign.py`, `neonProxy.test.ts`.
   Docs: `config.md`, `dashboard.md`, `troubleshooting.md`.
+- **2026-12-03** — Preview played black ("not getting play"): the stored `final.mp4` was corrupt (`Invalid NAL unit
+  size`, broken AAC) while the clips and a manual re-render with the same command were clean, and a storage
+  upload/download round trip was byte-identical. Cause: `RUNNING` counts as runnable and `run_job` set it without a
+  lock, so a second tick/dispatch ran the same job and both FFmpegs wrote one `final.mp4`. Fix: `jobs_repo.claim`
+  (conditional UPDATE on status + `updated_at`; a `running` job is taken over only after `STALE_RUNNING` = 2 h idle),
+  and `stage_render` writes `final.part.mp4` then renames it. Data fix: job `cf1ca371…` re-rendered and re-uploaded
+  (plays in the browser). Tests first: `test_pipeline.py` (claim, no double start, stale recovery, no partial
+  render). Docs: `render.md`, `architecture.md`, `troubleshooting.md`.

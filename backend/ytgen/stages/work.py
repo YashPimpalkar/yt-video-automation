@@ -172,17 +172,23 @@ def stage_render(r: Run) -> None:
         for i in range(len(r.script.scenes))
     ]
     subs = r.local("subs.ass") if "subs" in r.artifacts("files") else None
-    out = r.workdir / "final.mp4"
-    r.ctx.media.render(
-        scenes=scenes,
-        narration=r.local("narration.wav"),
-        subtitles=subs,
-        music=_music(r.job.id),
-        out=out,
-        width=spec.width,
-        height=spec.height,
-        music_volume=r.settings.music_volume,
-    )
+    out, part = r.workdir / "final.mp4", r.workdir / "final.part.mp4"
+    out.unlink(missing_ok=True)
+    try:
+        r.ctx.media.render(
+            scenes=scenes,
+            narration=r.local("narration.wav"),
+            subtitles=subs,
+            music=_music(r.job.id),
+            out=part,
+            width=spec.width,
+            height=spec.height,
+            music_volume=r.settings.music_volume,
+        )
+    except BaseException:
+        part.unlink(missing_ok=True)
+        raise
+    part.replace(out)  # only a finished render is ever named final.mp4 (later stages reuse it)
     r.record("files", "video", r.save("final.mp4", out))
 
 

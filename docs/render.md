@@ -4,3 +4,8 @@
 1920×1080 (long), trim to its scene length, concat, burn the ASS captions, mix narration with music from
 `backend/assets/music/` at `MUSIC_VOLUME`, loudnorm, H.264 + AAC. `stage_thumbnail` grabs a frame and draws the title
 with Pillow. Tested with real FFmpeg in `tests/integration/test_media_ffmpeg.py`.
+
+FFmpeg writes `final.part.mp4` and it is renamed to `final.mp4` only when the render finishes, so a crash never leaves
+a half-written `final.mp4` for the thumbnail/upload stages to reuse. One run per job: `jobs_repo.claim` marks the job
+`running` with a conditional UPDATE, and a `running` job is only taken over after 2 h without changes
+(`STALE_RUNNING`, crash recovery).
