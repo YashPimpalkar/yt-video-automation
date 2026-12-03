@@ -13,3 +13,5 @@ Ideas (not code copies) were taken from these open-source projects; thanks to th
 
 Stock footage: [Pixabay](https://pixabay.com) (Pixabay Content License) or [Pexels](https://www.pexels.com)
 (Pexels license). Both appreciate a credit, e.g. "Footage: Pixabay" in the video description.
+
+- Kokoro-82M (hexgrad, Apache-2.0) and kokoro-onnx (thewh1teagle, MIT) for the backup voice.

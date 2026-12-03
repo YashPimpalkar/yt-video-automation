@@ -208,3 +208,21 @@ neon deploy --env .env.local                   # apply neon.ts
 - **2026-12-04** — `frontend/public/privacy.html` and `terms.html` (served at `/privacy.html`, `/terms.html`): Google
   only lets the OAuth app go "In production" (tokens that don't expire after 7 days) once Branding has a home page,
   privacy policy link and authorised domain. Docs: `setup.md`.
+- **2026-12-04** — Voice fallbacks: every Gemini TTS model has its own free daily quota, so the default
+  `TTS_PROVIDERS` is now `gemini-3.8-flash-tts` → `gemini-3.8-flash-lite-tts` → `gemini-3.1-flash-tts-preview` →
+  `gemini-2.5-flash-preview-tts` (all voice Kore, all answered live) → piper. Why: one exhausted model left every new
+  video "waiting for tts" (Piper isn't in the image). `docker-compose.yml` worker now ticks every 10 min (was 1 h).
+  Data fix: 4 jobs waiting for any TTS set to resume now. Tests first: `test_config.py`; `test_pipeline.py` pinning
+  test now expects the next Gemini model. Docs: `voice.md`, `config.md`.
+- **2026-12-04** — Footage (and so thumbnails, which are a frame of the video) was still off topic: `best_clip`
+  chose by length/orientation/size and never looked at what a clip shows. Clips now carry `tags` (Pixabay tags,
+  Pexels page slug) and `best_clip(…, keywords)` ranks by how many words they share with the scene query + video
+  topic (`clip_keywords`: no small words, plurals folded) before anything else; a clip sharing none is skipped, except
+  for the last-resort "abstract background" search. Tests first: `test_footage_common.py`;
+  `test_providers_http.py` mock hit now has tags like real ones. Docs: `footage.md`.
+- **2026-12-04** — Kokoro-82M backup voice (`providers/tts/kokoro.py`, `kokoro-onnx`; weights Apache-2.0, so rule 10
+  is met): runs on CPU in the container, no API, no quota. Default `TTS_PROVIDERS` is now the four Gemini models →
+  `kokoro:kokoro-82m:af_heart` → piper. The Docker image installs `ytgen[kokoro]` and downloads the int8 model +
+  voices (~115 MB) from the kokoro-onnx `model-files-v1.0` release into `/opt/kokoro` (`KOKORO_DIR`). Live check: 4.5 s
+  of speech in 5.7 s. Tests first: `test_kokoro.py`, `test_config.py`. Docs: `voice.md`, `modules.md`, `config.md`,
+  NOTICE.

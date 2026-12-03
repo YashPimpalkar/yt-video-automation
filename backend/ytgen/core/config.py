@@ -75,7 +75,12 @@ class Settings(BaseSettings):
         "nvidia:nvidia/nemotron-3.5-super-vl-120b-a12b,nvidia:nvidia/nemotron-3.5-lightning-30b-a3b"
     )
     # No Groq Orpheus: Canopy Labs terms are personal/non-commercial use (see AGENTS.md rule 10).
-    tts_providers: str = "gemini:gemini-3.8-flash-tts:Kore,piper"
+    kokoro_dir: Path = Path("/opt/kokoro")  # Kokoro-82M model + voices (baked into the Docker image)
+    tts_providers: str = (
+        "gemini:gemini-3.8-flash-tts:Kore,gemini:gemini-3.8-flash-lite-tts:Kore,"
+        "gemini:gemini-3.1-flash-tts-preview:Kore,gemini:gemini-2.5-flash-preview-tts:Kore,"
+        "kokoro:kokoro-82m:af_heart,piper"
+    )
     captions_providers: str = "groq:whisper-large-v3-turbo,local:base"
     footage_provider: str = "pixabay"  # pixabay | pexels | veo
     veo_model: str | None = None  # e.g. veo-3.1-generate-preview; paid, off by default

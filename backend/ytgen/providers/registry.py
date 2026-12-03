@@ -57,5 +57,5 @@ def load_all() -> None:
     from ytgen.providers.footage import pexels, pixabay, veo  # noqa: F401
     from ytgen.providers.llm import gemini, openai_compat  # noqa: F401
     from ytgen.providers.tts import gemini as tts_gemini  # noqa: F401
-    from ytgen.providers.tts import groq_orpheus, piper  # noqa: F401
+    from ytgen.providers.tts import groq_orpheus, kokoro, piper  # noqa: F401
     from ytgen.providers.upload import drive, youtube  # noqa: F401

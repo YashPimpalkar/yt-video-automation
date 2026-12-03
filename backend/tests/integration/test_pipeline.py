@@ -135,7 +135,8 @@ def test_tts_quota_pauses_and_resumes_on_same_model(
     # A new video started while Gemini is blocked pins the next voice (Piper) for all its scenes.
     other = new_job(session_factory)
     run_job(other, ctx)
-    assert get(session_factory, other).pinned["tts"]["provider"] == "piper"
+    # The next Gemini TTS model has its own quota, so the new video pins it (not Piper).
+    assert get(session_factory, other).pinned["tts"]["model"] == "gemini-3.8-flash-lite-tts"
 
     # After the reset the first job resumes on Gemini and only voices the missing scenes.
     clock.now = job.resume_at + timedelta(seconds=1)

@@ -14,7 +14,14 @@ from typing import Any
 from ytgen.core.config import Settings
 from ytgen.core.errors import ProviderError
 from ytgen.core.models import ClipChoice, Pin
-from ytgen.providers.footage.common import Candidate, best_clip, download, query_variants
+from ytgen.providers.footage.common import (
+    FALLBACK_QUERY,
+    Candidate,
+    best_clip,
+    clip_keywords,
+    download,
+    query_variants,
+)
 from ytgen.providers.http import client, raise_for_api, with_retries
 from ytgen.providers.registry import register
 
@@ -37,6 +44,7 @@ def candidates(hits: list[dict[str, Any]]) -> list[Candidate]:
                         f["height"],
                         float(hit.get("duration") or 0),
                         int(f.get("size") or 0),
+                        str(hit.get("tags") or ""),
                     )
                 )
     return out
@@ -61,7 +69,9 @@ class Pixabay:
         self, query: str, orientation: str, min_seconds: float, exclude: set[str], topic: str = ""
     ) -> ClipChoice:
         for q in query_variants(query, topic):
-            if choice := best_clip(candidates(self._search(q)), orientation, min_seconds, exclude):
+            keywords = None if q == FALLBACK_QUERY else clip_keywords(query, topic)
+            found = candidates(self._search(q))
+            if choice := best_clip(found, orientation, min_seconds, exclude, keywords):
                 return choice
         raise ProviderError("pixabay", f"no clip for '{query}'")
 

@@ -9,7 +9,14 @@ from typing import Any
 from ytgen.core.config import Settings
 from ytgen.core.errors import ProviderError
 from ytgen.core.models import ClipChoice, Pin
-from ytgen.providers.footage.common import Candidate, best_clip, download, query_variants
+from ytgen.providers.footage.common import (
+    FALLBACK_QUERY,
+    Candidate,
+    best_clip,
+    clip_keywords,
+    download,
+    query_variants,
+)
 from ytgen.providers.http import client, raise_for_api, with_retries
 from ytgen.providers.registry import register
 
@@ -24,6 +31,7 @@ def candidates(videos: list[dict[str, Any]]) -> list[Candidate]:
             f.get("width") or 0,
             f.get("height") or 0,
             float(v.get("duration") or 0),
+            tags=str(v.get("url") or "").rstrip("/").rsplit("/", 1)[-1].replace("-", " "),  # page slug
         )
         for v in videos
         for f in v.get("video_files", [])
@@ -32,9 +40,13 @@ def candidates(videos: list[dict[str, Any]]) -> list[Candidate]:
 
 
 def pick_clip(
-    videos: list[dict[str, Any]], orientation: str, min_seconds: float, exclude: set[str]
+    videos: list[dict[str, Any]],
+    orientation: str,
+    min_seconds: float,
+    exclude: set[str],
+    keywords: set[str] | None = None,
 ) -> ClipChoice | None:
-    return best_clip(candidates(videos), orientation, min_seconds, exclude)
+    return best_clip(candidates(videos), orientation, min_seconds, exclude, keywords)
 
 
 @dataclass
@@ -57,7 +69,8 @@ class Pexels:
         self, query: str, orientation: str, min_seconds: float, exclude: set[str], topic: str = ""
     ) -> ClipChoice:
         for q in query_variants(query, topic):
-            if choice := pick_clip(self._search(q, orientation), orientation, min_seconds, exclude):
+            keywords = None if q == FALLBACK_QUERY else clip_keywords(query, topic)
+            if choice := pick_clip(self._search(q, orientation), orientation, min_seconds, exclude, keywords):
                 return choice
         raise ProviderError("pexels", f"no clip for '{query}'")
 

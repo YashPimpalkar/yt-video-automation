@@ -18,3 +18,6 @@ Tests: `tests/unit/test_footage_common.py`, `test_pixabay_pick.py`, `test_pexels
 
 Search order per scene: the scene's `search_query`, its first two words, the video topic, then "abstract background".
 No single-word search (it returned off-topic clips).
+Each search result is ranked first by how many of its tags match words of the scene query or video topic; a
+clip with no matching tag is skipped (except for "abstract background"). The thumbnail is a frame of the video, so it
+follows the footage.

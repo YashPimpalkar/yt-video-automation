@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterable
 from pathlib import Path
 from typing import NamedTuple
@@ -13,6 +14,64 @@ TARGET_SHORT_SIDE = 1080
 # Bigger files slow downloads and uploads for no gain once scaled to 1080 p; a lighter rendition wins.
 MAX_CLIP_BYTES = 40_000_000
 FALLBACK_QUERY = "abstract background"
+_STOP = frozenset(
+    {
+        "the",
+        "and",
+        "for",
+        "with",
+        "from",
+        "that",
+        "this",
+        "what",
+        "why",
+        "how",
+        "are",
+        "was",
+        "its",
+        "into",
+        "over",
+        "under",
+        "about",
+        "your",
+        "you",
+        "our",
+        "they",
+        "them",
+        "their",
+        "than",
+        "then",
+        "when",
+        "where",
+        "which",
+        "who",
+        "will",
+        "can",
+        "does",
+        "did",
+        "has",
+        "have",
+        "had",
+        "not",
+        "but",
+        "all",
+        "any",
+        "one",
+        "two",
+        "very",
+    }
+)
+
+
+def _norm(word: str) -> str:
+    return word[:-1] if len(word) > 3 and word.endswith("s") and not word.endswith("ss") else word
+
+
+def clip_keywords(*texts: str) -> set[str]:
+    """Words a clip's tags should share with the scene query or video topic (no small words, no plurals)."""
+    return {
+        _norm(w) for t in texts for w in re.findall(r"[a-z]+", t.lower()) if len(w) >= 3 and w not in _STOP
+    }
 
 
 class Candidate(NamedTuple):
@@ -22,17 +81,27 @@ class Candidate(NamedTuple):
     height: int
     duration: float
     size: int = 0  # bytes; 0 = unknown (Pexels doesn't say)
+    tags: str = ""  # words describing the clip (Pixabay tags, Pexels page slug)
 
 
 def best_clip(
-    candidates: Iterable[Candidate], orientation: str, min_seconds: float, exclude: set[str]
+    candidates: Iterable[Candidate],
+    orientation: str,
+    min_seconds: float,
+    exclude: set[str],
+    keywords: set[str] | None = None,
 ) -> ClipChoice | None:
-    """Best file in one pass: long enough > orientation > under the size cap > short side nearest 1080 px."""
-    best: tuple[tuple[bool, bool, bool, int], Candidate] | None = None
+    """Best file in one pass: most tags matching `keywords` > long enough > orientation > under the size cap >
+    short side nearest 1080 px. With keywords, a clip matching none of them is never picked (off topic)."""
+    best: tuple[tuple[int, bool, bool, bool, int], Candidate] | None = None
     for c in candidates:
         if c.id in exclude or not c.url or not c.width or not c.height:
             continue
+        relevance = len(keywords & clip_keywords(c.tags)) if keywords else 0
+        if keywords and not relevance:
+            continue
         score = (
+            relevance,
             c.duration >= min_seconds,
             (c.height > c.width) == (orientation == "portrait"),
             c.size <= MAX_CLIP_BYTES,

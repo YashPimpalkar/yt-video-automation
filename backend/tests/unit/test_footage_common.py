@@ -1,4 +1,4 @@
-from ytgen.providers.footage.common import Candidate, best_clip, query_variants
+from ytgen.providers.footage.common import Candidate, best_clip, clip_keywords, query_variants
 
 
 def test_best_clip_prefers_long_enough_then_orientation_then_near_1080() -> None:
@@ -58,3 +58,21 @@ def test_query_variants_use_the_video_topic_before_generic_fallbacks() -> None:
         "Roman engineering",
         "abstract background",
     ]
+
+
+def test_best_clip_prefers_clips_whose_tags_match_the_query() -> None:
+    # Clips were picked on length/size only, so a well-shot off-topic clip beat an on-topic one.
+    off = Candidate("1", "u1", 1080, 1920, 20, 1, tags="city, traffic, night")
+    on = Candidate("2", "u2", 1920, 1080, 4, 1, tags="octopus, sea, underwater")
+    keywords = clip_keywords("octopus changing colour", "Octopus Color Change")
+    choice = best_clip([off, on], orientation="portrait", min_seconds=8, exclude=set(), keywords=keywords)
+    assert choice is not None and choice.id == "2"
+
+
+def test_best_clip_skips_untagged_matches_when_keywords_given() -> None:
+    off = Candidate("1", "u1", 1080, 1920, 20, 1, tags="city, traffic")
+    assert best_clip([off], "portrait", 5, set(), keywords=clip_keywords("moon orbit", "")) is None
+
+
+def test_clip_keywords_ignore_small_words_and_plurals() -> None:
+    assert clip_keywords("the moons of earth", "Why Earth") == {"moon", "earth"}

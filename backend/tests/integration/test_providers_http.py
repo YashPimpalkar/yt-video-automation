@@ -178,6 +178,7 @@ def test_pixabay_sends_key_broadens_query_and_downloads(tmp_path: Path) -> None:
             return httpx.Response(200, json={"total": 0, "totalHits": 0, "hits": []})
         hit = {
             "id": 42,
+            "tags": "astronaut, moon, space",
             "duration": 11,
             "videos": {
                 "large": {"url": "https://cdn/42/l.mp4", "width": 3840, "height": 2160},

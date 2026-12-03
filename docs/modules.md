@@ -24,3 +24,5 @@ provider; nothing else names a provider. To add one: write the class implementin
 
 Errors: providers raise `QuotaExhausted` (429/quota), `ProviderError` (other failures; `retryable` for 5xx/timeouts
 after `with_retries`), or `NotConfigured`. All HTTP goes through `providers/http.py`.
+
+- `tts/kokoro` — Kokoro-82M via `kokoro-onnx`, local CPU, Apache-2.0 weights; configured when `KOKORO_DIR` has the model files.

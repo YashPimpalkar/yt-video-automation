@@ -28,6 +28,7 @@ pipeline = [
 ]
 local-whisper = ["faster-whisper>=1.1"]
 piper = ["piper-tts>=1.2"]
+kokoro = ["kokoro-onnx>=0.4"]
 dev = [
   "ytgen[pipeline]",
   "pytest>=8.3",

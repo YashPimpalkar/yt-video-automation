@@ -38,7 +38,7 @@ services:
 
   worker:
     <<: *backend
-    entrypoint: ["sh", "-c", "while true; do ytgen tick; sleep 3600; done"]
+    entrypoint: ["sh", "-c", "while true; do ytgen tick; sleep 600; done"]
     profiles: ["worker"]
 
   cli:

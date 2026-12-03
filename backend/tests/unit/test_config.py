@@ -23,7 +23,14 @@ def test_settings_defaults_are_free_providers() -> None:
     ]
     assert s.tts_refs[0].provider == "gemini"
     # Groq Orpheus (Canopy Labs) terms are personal/non-commercial use: never a default channel voice.
-    assert [r.provider for r in s.tts_refs] == ["gemini", "piper"]
+    assert [r.provider for r in s.tts_refs] == ["gemini"] * 4 + ["kokoro", "piper"]
+    # Each Gemini TTS model has its own free daily quota: when one runs out, new videos use the next.
+    assert [r.model for r in s.tts_refs][:4] == [
+        "gemini-3.8-flash-tts",
+        "gemini-3.8-flash-lite-tts",
+        "gemini-3.1-flash-tts-preview",
+        "gemini-2.5-flash-preview-tts",
+    ]
     assert s.captions_refs[0].model == "whisper-large-v3-turbo"
     assert s.publish_mode == "review"
     assert s.format_list == ["short", "long"]
