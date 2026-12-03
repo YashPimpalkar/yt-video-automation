@@ -205,3 +205,6 @@ neon deploy --env .env.local                   # apply neon.ts
   instead of queuing behind a long one (the atomic job claim keeps two runs off the same job; in auto mode two
   overlapping runs could create slightly more than the daily job limit). Test first:
   `test_scheduler.py::test_uploads_run_alongside_renders`. Docs: `quota-resume.md`, `github-actions.md`.
+- **2026-12-04** — `frontend/public/privacy.html` and `terms.html` (served at `/privacy.html`, `/terms.html`): Google
+  only lets the OAuth app go "In production" (tokens that don't expire after 7 days) once Branding has a home page,
+  privacy policy link and authorised domain. Docs: `setup.md`.

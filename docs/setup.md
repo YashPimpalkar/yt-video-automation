@@ -47,3 +47,7 @@ Not in the voice list: Canopy Labs' terms for it are personal use only, and the 
 ## Hosting
 
 See [github-actions.md](github-actions.md) (pipeline) and [api.md](api.md) / [dashboard.md](dashboard.md) (Vercel).
+
+**Google OAuth in production.** Testing-mode tokens expire after 7 days. Google Auth Platform → Branding: home page
+`https://<dashboard>.vercel.app`, privacy policy `…/privacy.html`, terms `…/terms.html`, authorised domain
+`<dashboard>.vercel.app`; then Audience → Publish app, and run `ytgen auth` again.
