@@ -72,7 +72,7 @@ class Pixabay:
             keywords = None if q == FALLBACK_QUERY else clip_keywords(query, topic)
             found = candidates(self._search(q))
             if choice := best_clip(found, orientation, min_seconds, exclude, keywords):
-                return choice
+                return choice.model_copy(update={"generic": keywords is None})
         raise ProviderError("pixabay", f"no clip for '{query}'")
 
     def download(self, choice: ClipChoice, out: Path) -> None:

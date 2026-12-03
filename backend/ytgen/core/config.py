@@ -75,6 +75,8 @@ class Settings(BaseSettings):
         "nvidia:nvidia/nemotron-3.5-super-vl-120b-a12b,nvidia:nvidia/nemotron-3.5-lightning-30b-a3b"
     )
     # No Groq Orpheus: Canopy Labs terms are personal/non-commercial use (see AGENTS.md rule 10).
+    # AI image for scenes with no matching stock clip (provider:model); "" turns it off.
+    image_provider: str = "nvidia:black-forest-labs/flux.1-schnell"
     kokoro_dir: Path = Path("/opt/kokoro")  # Kokoro-82M model + voices (baked into the Docker image)
     tts_providers: str = (
         "gemini:gemini-3.8-flash-tts:Kore,gemini:gemini-3.8-flash-lite-tts:Kore,"

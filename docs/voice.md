@@ -9,3 +9,5 @@ Default fallbacks (each has its own free daily quota): `gemini-3.8-flash-tts` â†
 
 **Kokoro-82M** (`kokoro`): local, unlimited backup after the Gemini models; voice `af_heart` (others: `af_bella`,
 `am_michael`, `bf_emma`, â€¦). Model files live in `KOKORO_DIR` (`/opt/kokoro` in the image).
+
+A voice quota that resets in more than 1 h makes the video re-voice with the next model instead of waiting.

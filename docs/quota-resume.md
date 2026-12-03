@@ -18,3 +18,6 @@
 Tick order: render jobs (queued, running, resumable) first, then `upload_queued` jobs, each oldest first, so a slow or
 failing upload never holds up new videos.
 Uploads run in their own thread during a tick, in parallel with renders, so neither waits for the other.
+
+**Long voice quotas re-voice.** If the pinned TTS model resets in more than 1 h, the job drops its partial voice and
+re-voices every scene with the next free model (one voice per video). Shorter waits pause on the same model.

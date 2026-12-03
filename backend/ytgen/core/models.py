@@ -131,6 +131,7 @@ class ClipChoice(BaseModel):
     width: int
     height: int
     duration: float
+    generic: bool = False  # came from the last-resort "abstract background" search (off topic)
 
 
 class UploadResult(BaseModel):

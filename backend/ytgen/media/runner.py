@@ -9,7 +9,13 @@ from pathlib import Path
 
 from ytgen.core.config import BACKEND_DIR
 from ytgen.media.audio import concat_wavs
-from ytgen.media.ffmpeg import SceneInput, build_frame_cmd, build_render_cmd, build_to_wav_cmd
+from ytgen.media.ffmpeg import (
+    SceneInput,
+    build_frame_cmd,
+    build_image_clip_cmd,
+    build_render_cmd,
+    build_to_wav_cmd,
+)
 
 SCENE_PAD = 0.2  # seconds of silence after each scene; render adds the same to each scene's length
 FONT_CANDIDATES = [
@@ -70,6 +76,9 @@ class FFmpegMedia:
                 fonts_dir=fonts,
             )
         )
+
+    def image_clip(self, image: Path, out: Path, seconds: float, width: int, height: int) -> None:
+        run(build_image_clip_cmd(image, out, seconds, width, height))
 
     def thumbnail(self, video: Path, title: str, out: Path) -> None:
         from PIL import Image, ImageDraw, ImageFont

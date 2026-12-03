@@ -21,6 +21,9 @@ __all__ = ["Context", "Providers", "run_job"]
 
 log = logging.getLogger("ytgen.pipeline")
 
+# A voice quota that resets later than this makes the job re-voice with the next model instead of waiting.
+REVOICE_AFTER = timedelta(hours=1)
+
 STAGES: dict[Stage, Callable[[Run], JobStatus | None]] = {
     Stage.SCRIPT: work.stage_script,
     Stage.VOICE: work.stage_voice,
@@ -100,6 +103,13 @@ def _pause(run: Run, e: QuotaExhausted) -> None:
     key = quota_key(pinned["provider"], pinned.get("model", "")) if pinned else e.api
     resume = next_reset(e.api, now, e.retry_after)
     quota_repo.block(run.session, key, resume)
+    if role == "tts" and resume - now > REVOICE_AFTER:
+        # Long wait (daily quota): drop the partial voice and re-voice every scene with the next free model on
+        # the next tick, so the video still has one voice throughout instead of waiting until the reset.
+        run.job.pinned = {k: v for k, v in (run.job.pinned or {}).items() if k != "tts"}
+        run.job.artifacts = {k: v for k, v in (run.job.artifacts or {}).items() if k != "voice"}
+        run.job.status, run.job.resume_at, run.job.waiting_api = JobStatus.QUEUED, None, None
+        return
     run.job.status, run.job.resume_at, run.job.waiting_api = JobStatus.WAITING_QUOTA, resume, e.api
 
 

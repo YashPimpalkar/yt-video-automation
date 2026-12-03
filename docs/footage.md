@@ -21,3 +21,6 @@ No single-word search (it returned off-topic clips).
 Each search result is ranked first by how many of its tags match words of the scene query or video topic; a
 clip with no matching tag is skipped (except for "abstract background"). The thumbnail is a frame of the video, so it
 follows the footage.
+
+**AI images.** When no stock clip matches a scene (or only "abstract background" does), the scene gets a generated
+image (`IMAGE_PROVIDER`, default NVIDIA FLUX.1-schnell) shown with a slow zoom for the scene length.

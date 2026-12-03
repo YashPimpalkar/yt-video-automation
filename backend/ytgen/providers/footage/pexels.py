@@ -71,7 +71,7 @@ class Pexels:
         for q in query_variants(query, topic):
             keywords = None if q == FALLBACK_QUERY else clip_keywords(query, topic)
             if choice := pick_clip(self._search(q, orientation), orientation, min_seconds, exclude, keywords):
-                return choice
+                return choice.model_copy(update={"generic": keywords is None})
         raise ProviderError("pexels", f"no clip for '{query}'")
 
     def download(self, choice: ClipChoice, out: Path) -> None:

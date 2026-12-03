@@ -22,6 +22,7 @@ class Providers:
     tts: Mapping[str, Any] = field(default_factory=dict)
     captions: Mapping[str, Any] = field(default_factory=dict)
     footage: Any = None
+    image: Any = None  # AI image generator for scenes with no matching clip (optional)
     uploaders: Mapping[str, Any] = field(default_factory=dict)
 
     def get(self, role: str, pin: Pin) -> Any:
@@ -50,7 +51,13 @@ class RegistryProviders(Providers):
             for t in settings.upload_target_list
             if registry.is_configured("upload", t, settings)
         }
-        super().__init__(footage=footage, uploaders=uploaders)
+        name, _, model = settings.image_provider.partition(":")
+        image = (
+            registry.create("image", Pin(provider=name, model=model), settings)
+            if name and registry.is_configured("image", name, settings)
+            else None
+        )
+        super().__init__(footage=footage, image=image, uploaders=uploaders)
 
     def get(self, role: str, pin: Pin) -> Any:
         key = (role, pin.provider, pin.model, pin.voice)

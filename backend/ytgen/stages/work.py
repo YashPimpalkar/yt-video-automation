@@ -12,7 +12,7 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from ytgen.core.config import BACKEND_DIR, Settings
-from ytgen.core.errors import QuotaExhausted, UploadFailed
+from ytgen.core.errors import ProviderError, QuotaExhausted, UploadFailed
 from ytgen.core.models import FORMAT_SPECS, JobStatus, Pin, Script, Word
 from ytgen.db.repositories import quota as quota_repo
 from ytgen.db.tables import Job
@@ -127,26 +127,44 @@ def stage_footage(r: Run) -> None:
     spec = FORMAT_SPECS[r.job.format]
     voice, done = r.artifacts("voice"), r.artifacts("footage")
     used = {str(v["id"]) for v in done.values()}
-    todo: list[tuple[int, Any]] = []
+    todo: list[tuple[int, Any, float]] = []  # (scene, clip choice or None = AI image, seconds needed)
     for i, scene in enumerate(r.script.scenes):  # pick sequentially so clips stay unique
         if str(i) in done:
             continue
         need = float(voice[str(i)]["duration"]) + SCENE_PAD
-        choice = r.ctx.providers.footage.find_clip(
-            scene.search_query, spec.orientation, need, used, topic=r.job.topic
-        )
-        used.add(choice.id)
-        todo.append((i, choice))
+        choice = _stock_clip(r, scene.search_query, spec.orientation, need, used)
+        if choice is not None:
+            used.add(choice.id)
+        todo.append((i, choice, need))
 
-    def fetch(item: tuple[int, Any]) -> tuple[int, Any, Path]:
-        i, choice = item
+    def fetch(item: tuple[int, Any, float]) -> tuple[int, str, Path]:
+        i, choice, need = item
         path = r.workdir / f"clip_{i}.mp4"
+        if choice is None:  # no on-topic stock clip: generated image as a slow-zoom clip
+            image = r.workdir / f"image_{i}.jpg"
+            prompt = f"{r.script.scenes[i].search_query}, {r.job.topic}"
+            r.ctx.providers.image.generate(prompt, spec.orientation, image)
+            r.ctx.media.image_clip(image, path, need, spec.width, spec.height)
+            return i, f"ai-{i}", path
         r.ctx.providers.footage.download(choice, path)
-        return i, choice, path
+        return i, choice.id, path
 
     with ThreadPoolExecutor(max_workers=r.settings.download_concurrency) as pool:
-        for i, choice, path in pool.map(fetch, todo):
-            r.record("footage", str(i), {"id": choice.id, "key": r.save(f"clip_{i}.mp4", path)})
+        for i, clip_id, path in pool.map(fetch, todo):
+            r.record("footage", str(i), {"id": clip_id, "key": r.save(f"clip_{i}.mp4", path)})
+
+
+def _stock_clip(r: Run, query: str, orientation: str, need: float, used: set[str]) -> Any:
+    """The stock clip for a scene, or None when an AI image should be used instead (no clip, or only the
+    generic "abstract background" one) and an image provider is configured."""
+    has_image = r.ctx.providers.image is not None
+    try:
+        choice = r.ctx.providers.footage.find_clip(query, orientation, need, used, topic=r.job.topic)
+    except ProviderError:
+        if has_image:
+            return None
+        raise
+    return None if has_image and choice.generic else choice
 
 
 def stage_captions(r: Run) -> None:

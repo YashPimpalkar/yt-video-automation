@@ -18,8 +18,9 @@ itself. A dashboard with login and per-user permissions controls it.
    provider for synchronous script/topic generation. `app/` never imports `stages/`, `media/` or heavy deps.
 3. **Swappable providers.** A new provider is one file with `@register(role, name)` plus a docs/modules.md entry. No
    `if provider == ...` anywhere else.
-4. **One model per video.** A job pins provider + model (+ voice) per role on first use and never switches. Quota hit →
-   the job waits for that same model. See docs/quota-resume.md.
+4. **One model per video.** A job pins provider + model (+ voice) per role on first use and never switches mid-video.
+   Quota hit → the job waits for that same model, except a voice quota that resets in more than 1 h: then the partial
+   voice is dropped and the whole video is re-voiced with the next model (still one voice). See docs/quota-resume.md.
 5. **Secrets only in env.** `.env*` files are gitignored. Never put keys, tokens or passwords in code, docs, tests or
    commits. Before pushing, scan for `AIza`, `AQ.`, `gsk_`, `ghp_`, private keys.
 6. **Low complexity.** Every stage is O(scenes); use dict/set lookups and indexed queries; no nested scans; one-pass
@@ -226,3 +227,13 @@ neon deploy --env .env.local                   # apply neon.ts
   voices (~115 MB) from the kokoro-onnx `model-files-v1.0` release into `/opt/kokoro` (`KOKORO_DIR`). Live check: 4.5 s
   of speech in 5.7 s. Tests first: `test_kokoro.py`, `test_config.py`. Docs: `voice.md`, `modules.md`, `config.md`,
   NOTICE.
+- **2026-12-04** — AI images for scenes with no on-topic stock clip: new provider role `image` with
+  `providers/image/nvidia_flux.py` (NVIDIA-hosted FLUX.1-schnell, Apache-2.0 weights; `IMAGE_PROVIDER`, default
+  `nvidia:black-forest-labs/flux.1-schnell`, "" = off). `stage_footage` uses it when `find_clip` finds nothing or only
+  the generic "abstract background" clip (`ClipChoice.generic`); `media.image_clip` / `build_image_clip_cmd` turn the
+  image into a slow-zoom clip of the scene's length. Live check: on-topic 768×1344 image in ~3 s. Tests first:
+  `test_image_nvidia.py`, `test_pipeline.py`. Docs: `footage.md`, `modules.md`, `config.md`.
+- **2026-12-04** — No more 12 h "waiting for gemini" on voice: a TTS quota that resets in more than 1 h
+  (`REVOICE_AFTER`) now drops the job's partial voice and TTS pin and re-queues it, so the next free voice model voices
+  every scene (rule 4 updated). Short waits still wait on the same model. Data fix: 2 waiting jobs re-queued. Tests
+  first: `test_pipeline.py` (long quota re-voices, short quota waits). Docs: `quota-resume.md`, `voice.md`.

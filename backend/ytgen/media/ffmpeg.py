@@ -65,6 +65,23 @@ def build_render_cmd(
     return cmd
 
 
+def build_image_clip_cmd(
+    image: Path, out: Path, seconds: float, width: int, height: int, fps: int = 30
+) -> list[str]:
+    """A still image as a video clip with a slow zoom-in (Ken Burns), so AI-image scenes still move."""
+    frames = max(1, round(seconds * fps))
+    zoom = (
+        f"scale={width * 2}:{height * 2}:force_original_aspect_ratio=increase,crop={width * 2}:{height * 2},"
+        f"zoompan=z='min(zoom+0.0008,1.15)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d={frames}"
+        f":s={width}x{height}:fps={fps},setsar=1"
+    )
+    return [
+        "ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-loop", "1", "-i", str(image), "-vf", zoom,
+        "-t", f"{seconds:.3f}", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
+        "-an", str(out),
+    ]  # fmt: skip
+
+
 def build_to_wav_cmd(src: Path, dst: Path, rate: int = 24000) -> list[str]:
     return [
         "ffmpeg",

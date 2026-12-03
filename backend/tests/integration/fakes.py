@@ -10,7 +10,7 @@ from typing import Any, TypeVar
 
 from pydantic import BaseModel
 
-from ytgen.core.errors import QuotaExhausted, UploadFailed
+from ytgen.core.errors import ProviderError, QuotaExhausted, UploadFailed
 from ytgen.core.models import ClipChoice, Script, UploadResult, Word
 
 T = TypeVar("T", bound=BaseModel)
@@ -49,13 +49,14 @@ class FakeTTS:
     name: str
     calls: Calls
     fail_on_call: int | None = None  # 1-based call index that raises QuotaExhausted once
+    retry_after: float | None = None  # seconds the quota error says to wait (None = daily reset)
     _n: int = 0
 
     def synthesize(self, text: str, out: Path) -> float:
         self._n += 1
         if self.fail_on_call is not None and self._n == self.fail_on_call:
             self.fail_on_call = None
-            raise QuotaExhausted(self.name, retry_after=None)
+            raise QuotaExhausted(self.name, retry_after=self.retry_after)
         self.calls.log.append(("tts", self.name))
         out.write_bytes(b"wav:" + text.encode())
         return 1.5
@@ -64,13 +65,24 @@ class FakeTTS:
 @dataclass
 class FakeFootage:
     calls: Calls
+    generic_for: set[str] = field(default_factory=set)  # queries that only find "abstract background"
+    missing_for: set[str] = field(default_factory=set)  # queries that find nothing at all
 
     def find_clip(
         self, query: str, orientation: str, min_seconds: float, exclude: set[str], topic: str = ""
     ) -> ClipChoice:
         self.calls.log.append(("footage", "fake"))
+        if query in self.missing_for:
+            raise ProviderError("fake", f"no clip for '{query}'")
         cid = f"{query}-{len(exclude)}"
-        return ClipChoice(id=cid, url=f"https://v/{cid}.mp4", width=1080, height=1920, duration=10)
+        return ClipChoice(
+            id=cid,
+            url=f"https://v/{cid}.mp4",
+            width=1080,
+            height=1920,
+            duration=10,
+            generic=query in self.generic_for,
+        )
 
     def download(self, choice: ClipChoice, out: Path) -> None:
         out.write_bytes(b"clip")
@@ -100,6 +112,15 @@ class FakeUploader:
         return UploadResult(target=self.target, ref=f"{self.target}-id", url=f"https://{self.target}/x")
 
 
+@dataclass
+class FakeImage:
+    calls: Calls
+
+    def generate(self, prompt: str, orientation: str, out: Path) -> None:
+        self.calls.log.append(("image", prompt))
+        out.write_bytes(b"jpg")
+
+
 class FakeMedia:
     """Stands in for FFmpeg/Pillow: writes placeholder files."""
 
@@ -109,6 +130,9 @@ class FakeMedia:
 
     def render(self, **kwargs: Any) -> None:
         Path(kwargs["out"]).write_bytes(b"mp4")
+
+    def image_clip(self, image: Path, out: Path, seconds: float, width: int, height: int) -> None:
+        out.write_bytes(b"clip-from-" + image.read_bytes())
 
     def thumbnail(self, video: Path, title: str, out: Path) -> None:
         out.write_bytes(b"jpg")

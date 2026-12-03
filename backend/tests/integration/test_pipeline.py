@@ -13,6 +13,7 @@ from tests.integration.fakes import (
     Calls,
     FakeCaptions,
     FakeFootage,
+    FakeImage,
     FakeLLM,
     FakeMedia,
     FakeTTS,
@@ -106,9 +107,11 @@ def test_full_run_review_mode_uploads_private(
     assert ctx.storage.exists(f"jobs/{job_id}/final.mp4")
 
 
-def test_tts_quota_pauses_and_resumes_on_same_model(
+def test_long_tts_quota_revoices_the_whole_video_with_the_next_model(
     settings: Settings, session_factory: sessionmaker[Session], tmp_path: Path
 ) -> None:
+    # A daily quota left videos "waiting for gemini" for ~12 h. Now the job drops its partial voice and
+    # re-voices every scene with the next free model, so the video still has one voice throughout.
     calls = Calls()
     clock = Clock()
     gemini = FakeTTS("gemini", calls, fail_on_call=2)
@@ -125,27 +128,34 @@ def test_tts_quota_pauses_and_resumes_on_same_model(
 
     run_job(job_id, ctx)
     job = get(session_factory, job_id)
-    assert job.status == JobStatus.WAITING_QUOTA
-    assert job.stage == Stage.VOICE
-    assert job.waiting_api == "gemini"
-    assert job.resume_at is not None
+    assert job.status == JobStatus.QUEUED and job.stage == Stage.VOICE
+    assert "tts" not in job.pinned and not job.artifacts.get("voice")
     with session_factory() as s:
         assert quota_repo.blocked_keys(s, clock.now) == {"gemini:gemini-3.8-flash-tts"}
 
-    # A new video started while Gemini is blocked pins the next voice (Piper) for all its scenes.
-    other = new_job(session_factory)
-    run_job(other, ctx)
-    # The next Gemini TTS model has its own quota, so the new video pins it (not Piper).
-    assert get(session_factory, other).pinned["tts"]["model"] == "gemini-3.8-flash-lite-tts"
-
-    # After the reset the first job resumes on Gemini and only voices the missing scenes.
-    clock.now = job.resume_at + timedelta(seconds=1)
-    before = sum(1 for c in calls.log if c == ("tts", "gemini"))
+    before = sum(1 for c in calls.log if c[0] == "tts")
     run_job(job_id, ctx)
     job = get(session_factory, job_id)
     assert job.status == JobStatus.AWAITING_APPROVAL
-    assert job.pinned["tts"]["provider"] == "gemini"
-    assert sum(1 for c in calls.log if c == ("tts", "gemini")) - before == 2  # scene 1 was kept
+    assert job.pinned["tts"]["model"] == "gemini-3.8-flash-lite-tts"
+    assert sum(1 for c in calls.log if c[0] == "tts") - before == 3  # all scenes, one voice
+
+
+def test_short_tts_quota_waits_for_the_same_model(
+    settings: Settings, session_factory: sessionmaker[Session], tmp_path: Path
+) -> None:
+    calls = Calls()
+    clock = Clock()
+    gemini = FakeTTS("gemini", calls, fail_on_call=2, retry_after=600)
+    ctx = make_ctx(settings, session_factory, tmp_path, calls, tts={"gemini": gemini}, clock=clock)
+    job_id = new_job(session_factory)
+    run_job(job_id, ctx)
+    job = get(session_factory, job_id)
+    assert job.status == JobStatus.WAITING_QUOTA and job.pinned["tts"]["model"] == "gemini-3.8-flash-tts"
+    clock.now = job.resume_at + timedelta(seconds=1)
+    run_job(job_id, ctx)
+    job = get(session_factory, job_id)
+    assert job.pinned["tts"]["model"] == "gemini-3.8-flash-tts" and len(job.artifacts["voice"]) == 3
 
 
 def test_youtube_quota_copies_to_drive_and_waits(
@@ -340,3 +350,45 @@ def test_unlisted_upload_request_uploads_unlisted_and_waits_for_approval(
     run_job(job_id, ctx)
     assert ("upload", "youtube:unlisted") in calls.log
     assert get(session_factory, job_id).status == JobStatus.AWAITING_APPROVAL
+
+
+def _footage_ctx(
+    settings: Settings,
+    session_factory: sessionmaker[Session],
+    tmp_path: Path,
+    calls: Calls,
+    footage: FakeFootage,
+    image: FakeImage | None,
+) -> Context:
+    ctx = make_ctx(settings, session_factory, tmp_path, calls)
+    return replace(ctx, providers=replace(ctx.providers, footage=footage, image=image))
+
+
+def test_scenes_without_a_matching_clip_get_an_ai_image(
+    settings: Settings, session_factory: sessionmaker[Session], tmp_path: Path
+) -> None:
+    # Off-topic stock clips (generic fallback or none at all) are replaced by a generated image as a clip.
+    calls = Calls()
+    footage = FakeFootage(calls, generic_for={"moon surface"}, missing_for={"moon orbit"})
+    ctx = _footage_ctx(settings, session_factory, tmp_path, calls, footage, FakeImage(calls))
+    job_id = new_job(session_factory)
+    run_job(job_id, ctx)
+    job = get(session_factory, job_id)
+    assert job.stage != Stage.FOOTAGE and job.status != JobStatus.FAILED, job.error
+    ids = {k: v["id"] for k, v in job.artifacts["footage"].items()}
+    assert ids["0"] == "moon night-0" and ids["1"] == "ai-1" and ids["2"] == "ai-2"
+    prompts = [p for role, p in calls.log if role == "image"]
+    assert len(prompts) == 2 and all("Moon facts" in p for p in prompts) and "moon surface" in prompts[0]
+    assert ctx.storage.get(f"jobs/{job_id}/clip_1.mp4", tmp_path / "c1.mp4")
+    assert (tmp_path / "c1.mp4").read_bytes() == b"clip-from-jpg"
+
+
+def test_without_an_image_provider_generic_clips_are_kept(
+    settings: Settings, session_factory: sessionmaker[Session], tmp_path: Path
+) -> None:
+    calls = Calls()
+    footage = FakeFootage(calls, generic_for={"moon surface"})
+    ctx = _footage_ctx(settings, session_factory, tmp_path, calls, footage, None)
+    job_id = new_job(session_factory)
+    run_job(job_id, ctx)
+    assert get(session_factory, job_id).artifacts["footage"]["1"]["id"] == "moon surface-1"
