@@ -48,3 +48,4 @@ Tests: `npm test -w frontend` (Vitest + Testing Library): permissions, status ac
 
 Job cards show **Reject** on rendered and awaiting-approval videos (needs `video.approve`, asks to confirm); rejected
 jobs are listed under **Failed**.
+Rendered videos also have **Upload unlisted** (link-only on YouTube, then Approve or Reject).

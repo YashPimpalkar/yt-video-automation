@@ -54,7 +54,8 @@ def run_job(job_id: str, ctx: Context) -> JobStatus | None:
             return None  # another run is working on it
         settings = settings_store.effective(ctx.settings, s).model_copy(update=ctx.overrides)
         if upload_requested:
-            job.artifacts = dict(job.artifacts or {}) | {"flags": {"upload_requested": True}}
+            flags = dict((job.artifacts or {}).get("flags", {})) | {"upload_requested": True}
+            job.artifacts = dict(job.artifacts or {}) | {"flags": flags}
             s.commit()
         workdir = settings.work_dir / job.id
         workdir.mkdir(parents=True, exist_ok=True)

@@ -6,7 +6,7 @@
 | `image.yml` | push touching `backend/` | builds `backend/Dockerfile`, pushes `ghcr.io/<owner>/yt-video-automation:latest` and `:<sha>` |
 | `pipeline.yml` | `workflow_dispatch` (dashboard **Run now**, render/upload buttons, hourly Neon trigger) and every 6 h as backup | pulls the image, `ytgen migrate`, `ytgen tick` (check → resume due jobs → start new ones, ≤ 300 min) |
 
-`pipeline.yml` has `concurrency: pipeline`, so runs never overlap; a dispatch while one runs waits for it.
+`pipeline.yml` runs can overlap: an Upload or Render click starts a run at once instead of waiting for a running one. Each job is claimed atomically, so two runs never work on the same job.
 Free for public repos (Actions minutes and GHCR).
 
 ## Secrets (repo → Settings → Secrets and variables → Actions)

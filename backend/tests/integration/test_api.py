@@ -283,3 +283,26 @@ def test_published_video_cannot_be_rejected(
     client, _ = ctx
     job_id = _job(session_factory, JobStatus.PUBLISHED, "vid1")
     assert client.post(f"/api/jobs/{job_id}/reject", headers=h("admin")).status_code == 409
+
+
+def _flags(session_factory: sessionmaker[Session], job_id: str) -> dict[str, object]:
+    with session_factory() as s:
+        job = jobs_repo.get(s, job_id)
+        assert job is not None
+        return dict((job.artifacts or {}).get("flags", {}))
+
+
+def test_unlisted_queues_an_unlisted_upload_and_plain_upload_clears_it(
+    ctx: tuple[TestClient, Dispatcher], session_factory: sessionmaker[Session]
+) -> None:
+    client, dispatcher = ctx
+    job_id = _job(session_factory, JobStatus.RENDERED)
+    r = client.post(f"/api/jobs/{job_id}/unlisted", headers=h("admin"))
+    assert r.status_code == 200 and r.json()["status"] == "upload_queued"
+    assert _flags(session_factory, job_id)["privacy"] == "unlisted"
+    assert dispatcher.runs[-1] == f"upload {job_id}"
+    with session_factory() as s:
+        jobs_repo.set_status(s, job_id, JobStatus.UPLOAD_FAILED)
+        s.commit()
+    r = client.post(f"/api/jobs/{job_id}/upload", headers=h("admin"))
+    assert r.status_code == 200 and "privacy" not in _flags(session_factory, job_id)

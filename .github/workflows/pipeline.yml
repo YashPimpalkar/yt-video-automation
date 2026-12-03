@@ -15,10 +15,6 @@ permissions:
   contents: read
   packages: read
 
-concurrency:
-  group: pipeline
-  cancel-in-progress: false
-
 jobs:
   tick:
     runs-on: ubuntu-latest

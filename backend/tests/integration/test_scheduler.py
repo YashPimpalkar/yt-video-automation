@@ -62,3 +62,39 @@ def test_review_mode_only_runs_requested_jobs(
         s.commit()
     report = tick(ctx)
     assert report.created == 0 and report.ran == 1
+
+
+def test_uploads_run_alongside_renders(
+    session_factory: sessionmaker[Session], tmp_path: Path, settings: Settings
+) -> None:
+    # A render must not wait for a (slow) upload to finish, and vice versa.
+    import threading
+    from dataclasses import replace
+
+    from tests.integration.fakes import FakeMedia
+
+    upload_started = threading.Event()
+
+    class WaitingUploader(FakeUploader):
+        def upload(self, *args: object, **kwargs: object) -> object:
+            upload_started.set()
+            return super().upload(*args, **kwargs)  # type: ignore[arg-type]
+
+    class Media(FakeMedia):
+        def render(self, **kwargs: object) -> None:
+            assert upload_started.wait(5), "render waited for the upload"
+            super().render(**kwargs)
+
+    settings = settings.model_copy(update={"require_upload_request": True})
+    calls = Calls()
+    ctx = make_ctx(settings, session_factory, tmp_path, calls, youtube=WaitingUploader("youtube", calls))
+    with session_factory() as s:
+        up = jobs_repo.create(s, topic="up", fmt="short", created_by="u1", status=JobStatus.QUEUED)
+        s.commit()
+    tick(replace(ctx, media=FakeMedia()))  # renders "up"; stops at RENDERED
+    with session_factory() as s:
+        jobs_repo.set_status(s, up.id, JobStatus.UPLOAD_QUEUED)
+        render = jobs_repo.create(s, topic="render", fmt="short", created_by="u1", status=JobStatus.QUEUED)
+        s.commit()
+    report = tick(replace(ctx, media=Media()))
+    assert report.statuses == {render.id: "rendered", up.id: "awaiting_approval"}

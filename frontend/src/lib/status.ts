@@ -1,7 +1,7 @@
 import { can, type MeLike, type Permission } from "./permissions";
 
 export type Tone = "green" | "amber" | "red" | "blue" | "slate";
-export type JobAction = "render" | "upload" | "approve" | "reject" | "retry";
+export type JobAction = "render" | "upload" | "unlisted" | "approve" | "reject" | "retry";
 
 const META: Record<string, { label: string; tone: Tone }> = {
   scripted: { label: "Script ready", tone: "blue" },
@@ -35,6 +35,7 @@ const ACTIONS: Record<string, [JobAction, Permission][]> = {
   scripted: [["render", "video.render"]],
   rendered: [
     ["upload", "video.upload"],
+    ["unlisted", "video.upload"],
     ["reject", "video.approve"],
   ],
   awaiting_approval: [

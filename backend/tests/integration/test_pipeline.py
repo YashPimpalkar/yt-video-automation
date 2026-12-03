@@ -320,3 +320,22 @@ def test_renders_run_before_queued_uploads(session_factory: sessionmaker[Session
     render = new_job(session_factory)  # newer, but must not wait behind the upload
     with session_factory() as s:
         assert [j.id for j in jobs_repo.due(s, NOW)] == [render, upload]
+
+
+def test_unlisted_upload_request_uploads_unlisted_and_waits_for_approval(
+    session_factory: sessionmaker[Session], tmp_path: Path, settings: Settings
+) -> None:
+    settings = settings.model_copy(update={"require_upload_request": True})
+    calls = Calls()
+    ctx = make_ctx(settings, session_factory, tmp_path, calls, youtube=FakeUploader("youtube", calls))
+    job_id = new_job(session_factory)
+    run_job(job_id, ctx)
+    _set(
+        session_factory,
+        job_id,
+        status=JobStatus.UPLOAD_QUEUED,
+        artifacts={**get(session_factory, job_id).artifacts, "flags": {"privacy": "unlisted"}},
+    )
+    run_job(job_id, ctx)
+    assert ("upload", "youtube:unlisted") in calls.log
+    assert get(session_factory, job_id).status == JobStatus.AWAITING_APPROVAL

@@ -17,6 +17,7 @@
 | PUT | `/api/jobs/{id}/script` | `script.edit` |
 | POST | `/api/jobs/{id}/render`, `/retry` | `video.render` |
 | POST | `/api/jobs/{id}/upload` | `video.upload` |
+| POST | `/api/jobs/{id}/unlisted` | `video.upload` (uploads Unlisted, then waits for approval) |
 | POST | `/api/jobs/{id}/approve` | `video.approve` |
 | POST | `/api/jobs/{id}/reject` | `video.approve` (rendered or awaiting approval; deletes the private upload) |
 | GET | `/api/jobs/{id}/video-url` | job visible to the user |

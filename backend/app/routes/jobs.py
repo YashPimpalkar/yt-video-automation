@@ -118,8 +118,28 @@ def upload(
     s: Session = Depends(get_session),
     dispatcher: Any = Depends(get_dispatcher),
 ) -> Any:
+    return _queue_upload(s, _owned(s, job_id, user), None, dispatcher)
+
+
+@router.post("/jobs/{job_id}/unlisted", response_model=JobOut)
+def upload_unlisted(
+    job_id: str,
+    user: CurrentUser = Depends(require("video.upload")),
+    s: Session = Depends(get_session),
+    dispatcher: Any = Depends(get_dispatcher),
+) -> Any:
+    """Upload as Unlisted (YouTube's API has no drafts): only people with the link see it until approved."""
+    return _queue_upload(s, _owned(s, job_id, user), "unlisted", dispatcher)
+
+
+def _queue_upload(s: Session, job: Job, privacy: str | None, dispatcher: Any) -> Job:
+    flags = {k: v for k, v in (job.artifacts or {}).get("flags", {}).items() if k != "privacy"}
+    if privacy:
+        flags["privacy"] = privacy
+    if job.status in (JobStatus.RENDERED, JobStatus.UPLOAD_FAILED):
+        job.artifacts = dict(job.artifacts or {}) | {"flags": flags}
     allowed = {JobStatus.RENDERED, JobStatus.UPLOAD_FAILED}
-    return _transition(s, _owned(s, job_id, user), allowed, JobStatus.UPLOAD_QUEUED, dispatcher, "upload")
+    return _transition(s, job, allowed, JobStatus.UPLOAD_QUEUED, dispatcher, "upload")
 
 
 @router.post("/jobs/{job_id}/retry", response_model=JobOut)

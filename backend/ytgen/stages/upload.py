@@ -8,7 +8,7 @@ from typing import Literal
 
 @dataclass(frozen=True)
 class UploadPlan:
-    youtube_privacy: Literal["private", "public"] | None
+    youtube_privacy: Literal["private", "public", "unlisted"] | None
     drive_copy: bool
 
 

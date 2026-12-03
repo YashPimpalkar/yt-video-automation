@@ -195,3 +195,13 @@ neon deploy --env .env.local                   # apply neon.ts
   new status `rejected` (shown under Failed on the Videos page). The dashboard asks for confirmation first. Tests
   first: `test_api.py`, `test_youtube_delete.py`, `status.test.ts`, `JobCard.test.tsx`. Docs: `api.md`,
   `upload-youtube.md`, `dashboard.md`.
+- **2026-12-04** — "Upload unlisted" (YouTube's API has no drafts). `POST /api/jobs/{id}/unlisted` (`video.upload`,
+  on `rendered`/`upload_failed`) queues the upload with `flags.privacy=unlisted`; `stage_upload` uploads Unlisted and
+  the job waits in `awaiting_approval` (Approve → public, Reject → deleted). Plain Upload clears the flag. Fix on the
+  way: `run_job` replaced the whole `flags` dict when setting `upload_requested`; it now merges. Tests first:
+  `test_api.py`, `test_pipeline.py`, `status.test.ts`. Docs: `api.md`, `upload-youtube.md`, `dashboard.md`.
+- **2026-12-04** — Renders no longer wait for uploads. `scheduler.tick` runs `upload_queued` jobs in a separate thread
+  alongside the render jobs; `pipeline.yml` dropped `concurrency: pipeline`, so a dispatch starts a new run at once
+  instead of queuing behind a long one (the atomic job claim keeps two runs off the same job; in auto mode two
+  overlapping runs could create slightly more than the daily job limit). Test first:
+  `test_scheduler.py::test_uploads_run_alongside_renders`. Docs: `quota-resume.md`, `github-actions.md`.

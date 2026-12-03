@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import hashlib
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -224,6 +224,8 @@ def stage_upload(r: Run) -> JobStatus:
         raise Halt(JobStatus.RENDERED)
     ups = _uploaders(r)
     plan = plan_upload("youtube" in ups, "drive" in ups, r.settings.publish_mode, r.settings.drive_backup)
+    if plan.youtube_privacy and r.artifacts("flags").get("privacy") == "unlisted":
+        plan = replace(plan, youtube_privacy="unlisted")  # "Upload unlisted" on the dashboard
     video = r.local("final.mp4")
     thumb = r.local("thumb.jpg") if "thumbnail" in r.artifacts("files") else None
     if plan.youtube_privacy is None:
@@ -245,4 +247,4 @@ def stage_upload(r: Run) -> JobStatus:
     r.job.youtube_id = result.ref
     if plan.drive_copy:
         _drive_copy(r, video, thumb)
-    return JobStatus.AWAITING_APPROVAL if plan.youtube_privacy == "private" else JobStatus.PUBLISHED
+    return JobStatus.PUBLISHED if plan.youtube_privacy == "public" else JobStatus.AWAITING_APPROVAL

@@ -26,6 +26,7 @@ function JobLinks({ job }: { job: Job }) {
 const LABELS: Record<JobAction, string> = {
   render: "Render",
   upload: "Upload",
+  unlisted: "Upload unlisted",
   approve: "Approve",
   reject: "Reject",
   retry: "Retry",
@@ -87,7 +88,7 @@ export function JobCard({
         {actions.map((a) => (
           <Button
             key={a}
-            variant={a === "retry" || a === "reject" ? "secondary" : "primary"}
+            variant={a === "upload" || a === "approve" || a === "render" ? "primary" : "secondary"}
             disabled={busy}
             onClick={() => (!CONFIRM[a] || window.confirm(CONFIRM[a])) && onAction(job.id, a)}
           >

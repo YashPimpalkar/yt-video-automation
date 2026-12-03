@@ -20,11 +20,11 @@ describe("actionsFor", () => {
     expect(actionsFor("scripted", user([]))).toEqual([]);
   });
   it("offers upload on rendered, approve on awaiting_approval", () => {
-    expect(actionsFor("rendered", user(["video.upload"]))).toEqual(["upload"]);
+    expect(actionsFor("rendered", user(["video.upload"]))).toEqual(["upload", "unlisted"]);
     expect(actionsFor("awaiting_approval", user(["video.approve"]))).toEqual(["approve", "reject"]);
   });
   it("offers reject on rendered videos and labels rejected jobs", () => {
-    expect(actionsFor("rendered", user(["video.upload", "video.approve"]))).toEqual(["upload", "reject"]);
+    expect(actionsFor("rendered", user(["video.upload", "video.approve"]))).toEqual(["upload", "unlisted", "reject"]);
     expect(statusMeta("rejected")).toEqual({ label: "Rejected", tone: "red" });
   });
   it("offers retry on failures", () => {

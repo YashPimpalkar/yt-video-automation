@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import datetime, time, timedelta
 
@@ -104,13 +105,24 @@ def tick(ctx: Context) -> TickReport:
         settings = settings_store.effective(ctx.settings, s)
         if settings.publish_mode == "auto":
             report.created = _create_jobs(ctx, s, settings)
-        due = [j.id for j in jobs_repo.due(s, ctx.clock())]
-    for job_id in due:
+        due = jobs_repo.due(s, ctx.clock())
+        uploads = [j.id for j in due if j.status == JobStatus.UPLOAD_QUEUED]
+        renders = [j.id for j in due if j.status != JobStatus.UPLOAD_QUEUED]
+    # Uploads run in their own thread so a slow upload never holds up new renders (and vice versa).
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        uploading = pool.submit(_run_all, uploads, ctx, deadline)
+        done = _run_all(renders, ctx, deadline) | uploading.result()
+    report.ran, report.statuses = len(done), done
+    return report
+
+
+def _run_all(job_ids: list[str], ctx: Context, deadline: datetime) -> dict[str, str]:
+    done: dict[str, str] = {}
+    for i, job_id in enumerate(job_ids):
         if ctx.clock() >= deadline:
-            log.info("time budget used; %d jobs left for the next tick", len(due) - report.ran)
+            log.info("time budget used; %d jobs left for the next tick", len(job_ids) - i)
             break
         status = run_job(job_id, ctx)
         if status is not None:
-            report.ran += 1
-            report.statuses[job_id] = status.value
-    return report
+            done[job_id] = status.value
+    return done
