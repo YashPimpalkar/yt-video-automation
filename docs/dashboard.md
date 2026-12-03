@@ -24,13 +24,18 @@ docker compose --profile web up web     # http://localhost:5173, proxies /api â†
 
 `web` sets `NEON_DEV_PROXY=1`: the browser talks only to localhost and Vite forwards `/neon-auth`, `/neon-ops`,
 `/neon-realtime` (WebSocket) to Neon with public DNS. Without the DNS problem, `npm run dev -w frontend` works too.
+The logic lives in `src/lib/neonProxy.ts` (tested): client URLs become `location.origin + prefix + path`.
 Env: `frontend/.env.local` from `frontend/.env.example` (`VITE_NEON_AUTH_URL`, `VITE_NEON_REALTIME_URL`, `VITE_OPS_URL`).
 
 ## Vercel
 
 Project `yt-video-automation` (`https://yt-video-automation-three.vercel.app`), Root Directory `frontend/`,
 framework Vite, env vars as above. `frontend/vercel.json` rewrites `/api/*` to `https://yt-video-automation-api.vercel.app`
-(same-origin `/api`, so no CORS). Add the dashboard's domain
+(same-origin `/api`, so no CORS). The build runs with `NEON_PROXY=1` (`buildCommand` in `vercel.json`), so Neon Auth and
+the ops function are also called same-origin (`/neon-auth/*`, `/neon-ops/*` rewritten to Neon) and the dashboard works
+on networks whose DNS refuses `*.neon.tech`. Realtime is a WebSocket, which Vercel rewrites can't carry, so it stays
+direct; where it is blocked the dashboard polls instead. If the Neon branch changes, update the two rewrite hosts.
+Add the dashboard's domain
 to Neon Auth trusted domains and to `CORS_ORIGINS` of the `ops` function (`neon deploy`).
 
 Tests: `npm test -w frontend` (Vitest + Testing Library): permissions, status actions, API client, token cache,

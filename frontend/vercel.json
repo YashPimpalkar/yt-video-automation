@@ -1,7 +1,10 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "vite",
+  "buildCommand": "NEON_PROXY=1 npm run build",
   "rewrites": [
+    { "source": "/neon-auth/:path*", "destination": "https://ep-gentle-heart-bdk7ly1u.neonauth.c-8.us-east-2.aws.neon.tech/:path*" },
+    { "source": "/neon-ops/:path*", "destination": "https://br-frosty-art-bdik2mx1-ops.compute.c-8.us-east-2.aws.neon.tech/:path*" },
     { "source": "/api/:path*", "destination": "https://yt-video-automation-api.vercel.app/api/:path*" },
     { "source": "/((?!assets/).*)", "destination": "/index.html" }
   ]

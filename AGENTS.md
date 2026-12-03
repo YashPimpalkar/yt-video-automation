@@ -124,4 +124,10 @@ neon deploy --env .env.local                   # apply neon.ts
 - **2026-12-03** — Backend on Vercel then answered 404 for every route: the catch-all rewrite in `backend/vercel.json`
   (→ `/api/index`) reached FastAPI as that path. Removed the rewrite (the FastAPI preset routes by itself). Test
   first: `test_vercel_deps.py::test_backend_vercel_json_does_not_rewrite_paths`. Docs: `api.md`.
+- **2026-12-03** — Hosted dashboard sign-in failed with `Failed to fetch` on networks whose DNS refuses `*.neon.tech`.
+  The Vercel build (`buildCommand: NEON_PROXY=1 npm run build`) now calls Neon Auth and the ops function same-origin
+  through `vercel.json` rewrites (`/neon-auth/*`, `/neon-ops/*`); Realtime (WebSocket) stays direct and falls back to
+  polling. Proxy logic moved from `vite.config.ts` to `src/lib/neonProxy.ts` (URLs are now `location.origin`-based, so
+  `DEV_ORIGIN` is gone). Tests first: `neonProxy.test.ts`. Frontend tests need Node 24 (the `web` container); Node 20
+  fails to start Vitest workers. Docs: `dashboard.md`, `troubleshooting.md`.
 
