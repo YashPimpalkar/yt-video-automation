@@ -132,7 +132,9 @@ def stage_footage(r: Run) -> None:
         if str(i) in done:
             continue
         need = float(voice[str(i)]["duration"]) + SCENE_PAD
-        choice = r.ctx.providers.footage.find_clip(scene.search_query, spec.orientation, need, used)
+        choice = r.ctx.providers.footage.find_clip(
+            scene.search_query, spec.orientation, need, used, topic=r.job.topic
+        )
         used.add(choice.id)
         todo.append((i, choice))
 

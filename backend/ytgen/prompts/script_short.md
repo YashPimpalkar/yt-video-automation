@@ -9,7 +9,7 @@ Retention rules:
 - Facts must be accurate; do not invent numbers.
 
 For every scene give a `search_query` of 2-4 concrete visual words for stock footage (e.g. "astronaut moon
-surface"), never abstract ideas. `on_screen_text` is optional, max 4 words.
+surface") that show this video's subject itself, never abstract ideas or generic scenery. `on_screen_text` is optional, max 4 words.
 
 Metadata: `title` under 70 characters with the main keyword first; `description` 2-3 sentences with keywords and
 3 hashtags including #shorts; `tags` 8-12 search phrases; `hook` = the first spoken line.

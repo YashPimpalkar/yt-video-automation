@@ -22,7 +22,9 @@ class Veo:
     api_key: str
     model: str
 
-    def find_clip(self, query: str, orientation: str, min_seconds: float, exclude: set[str]) -> ClipChoice:
+    def find_clip(
+        self, query: str, orientation: str, min_seconds: float, exclude: set[str], topic: str = ""
+    ) -> ClipChoice:
         headers = {"x-goog-api-key": self.api_key}
         body = {
             "instances": [{"prompt": f"Cinematic stock footage: {query}. No text, no logos."}],

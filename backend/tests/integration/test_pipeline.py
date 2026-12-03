@@ -312,3 +312,11 @@ def test_failed_render_leaves_no_partial_final_mp4(
     run_job(job_id, ctx)
     assert get(session_factory, job_id).stage == Stage.RENDER
     assert not (settings.work_dir / job_id / "final.mp4").exists()
+
+
+def test_renders_run_before_queued_uploads(session_factory: sessionmaker[Session]) -> None:
+    upload = new_job(session_factory)
+    _set(session_factory, upload, status=JobStatus.UPLOAD_QUEUED)
+    render = new_job(session_factory)  # newer, but must not wait behind the upload
+    with session_factory() as s:
+        assert [j.id for j in jobs_repo.due(s, NOW)] == [render, upload]

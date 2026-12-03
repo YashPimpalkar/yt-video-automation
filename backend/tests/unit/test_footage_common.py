@@ -26,7 +26,6 @@ def test_query_variants_broaden_and_dedupe() -> None:
     assert query_variants("astronaut moon surface") == [
         "astronaut moon surface",
         "astronaut moon",
-        "astronaut",
         "abstract background",
     ]
     assert query_variants("sky") == ["sky", "abstract background"]
@@ -49,3 +48,13 @@ def test_unknown_size_counts_as_fine() -> None:
     ]
     choice = best_clip(cands, orientation="landscape", min_seconds=5, exclude=set())
     assert choice is not None and choice.url == "unknown-1080"
+
+
+def test_query_variants_use_the_video_topic_before_generic_fallbacks() -> None:
+    # Single words and "abstract background" gave off-topic clips; the topic keeps footage on subject.
+    assert query_variants("roman aqueduct arches", topic="Roman engineering") == [
+        "roman aqueduct arches",
+        "roman aqueduct",
+        "Roman engineering",
+        "abstract background",
+    ]

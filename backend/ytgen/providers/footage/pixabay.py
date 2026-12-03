@@ -57,8 +57,10 @@ class Pixabay:
 
         return with_retries(call)
 
-    def find_clip(self, query: str, orientation: str, min_seconds: float, exclude: set[str]) -> ClipChoice:
-        for q in query_variants(query):
+    def find_clip(
+        self, query: str, orientation: str, min_seconds: float, exclude: set[str], topic: str = ""
+    ) -> ClipChoice:
+        for q in query_variants(query, topic):
             if choice := best_clip(candidates(self._search(q)), orientation, min_seconds, exclude):
                 return choice
         raise ProviderError("pixabay", f"no clip for '{query}'")

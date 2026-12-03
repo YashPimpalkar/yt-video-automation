@@ -14,3 +14,6 @@
 - Every tick (`services/scheduler.py`) runs due jobs first. While Gemini is blocked, new videos pin Groq; paused
   videos keep waiting for Gemini.
 - Tests: `tests/unit/test_pinning.py`, `test_quota.py`, `tests/integration/test_pipeline.py`.
+
+Tick order: render jobs (queued, running, resumable) first, then `upload_queued` jobs, each oldest first, so a slow or
+failing upload never holds up new videos.

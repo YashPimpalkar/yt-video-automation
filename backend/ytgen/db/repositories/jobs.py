@@ -51,7 +51,8 @@ def due(s: Session, now: datetime) -> Sequence[Job]:
     runnable = select(Job).where(Job.status.in_([st.value for st in RUNNABLE]))
     resumable = select(Job).where(Job.status == JobStatus.WAITING_QUOTA, Job.resume_at <= now)
     rows = list(s.scalars(runnable)) + list(s.scalars(resumable))
-    return sorted(rows, key=lambda j: j.created_at)
+    # Renders first: a queued upload (often slow or failing) must not hold up new videos.
+    return sorted(rows, key=lambda j: (j.status == JobStatus.UPLOAD_QUEUED, j.created_at))
 
 
 def count_created_since(s: Session, since: datetime) -> int:

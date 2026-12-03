@@ -46,12 +46,11 @@ def best_clip(
     return ClipChoice(id=c.id, url=c.url, width=c.width, height=c.height, duration=c.duration)
 
 
-def query_variants(query: str) -> list[str]:
-    """The scene's query, then shorter versions, then a generic fallback (no duplicates)."""
+def query_variants(query: str, topic: str = "") -> list[str]:
+    """The scene's query, its first two words, the video topic, then a generic fallback (no duplicates).
+    No single-word query: one word alone ("ancient", "light") found off-topic clips."""
     words = query.split()
-    return [
-        q for q in dict.fromkeys([query, " ".join(words[:2]), words[0] if words else "", FALLBACK_QUERY]) if q
-    ]
+    return [q for q in dict.fromkeys([query, " ".join(words[:2]), topic.strip(), FALLBACK_QUERY]) if q]
 
 
 def download(api: str, url: str, out: Path) -> None:

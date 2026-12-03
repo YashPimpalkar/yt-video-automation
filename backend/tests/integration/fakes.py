@@ -65,7 +65,9 @@ class FakeTTS:
 class FakeFootage:
     calls: Calls
 
-    def find_clip(self, query: str, orientation: str, min_seconds: float, exclude: set[str]) -> ClipChoice:
+    def find_clip(
+        self, query: str, orientation: str, min_seconds: float, exclude: set[str], topic: str = ""
+    ) -> ClipChoice:
         self.calls.log.append(("footage", "fake"))
         cid = f"{query}-{len(exclude)}"
         return ClipChoice(id=cid, url=f"https://v/{cid}.mp4", width=1080, height=1920, duration=10)

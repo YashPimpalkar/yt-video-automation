@@ -15,3 +15,6 @@ Picks are sequential (cheap); downloads run with `DOWNLOAD_CONCURRENCY`.
 
 Tests: `tests/unit/test_footage_common.py`, `test_pixabay_pick.py`, `test_pexels_pick.py`,
 `tests/integration/test_providers_http.py`.
+
+Search order per scene: the scene's `search_query`, its first two words, the video topic, then "abstract background".
+No single-word search (it returned off-topic clips).

@@ -180,3 +180,8 @@ neon deploy --env .env.local                   # apply neon.ts
   and `stage_render` writes `final.part.mp4` then renames it. Data fix: job `cf1ca371…` re-rendered and re-uploaded
   (plays in the browser). Tests first: `test_pipeline.py` (claim, no double start, stale recovery, no partial
   render). Docs: `render.md`, `architecture.md`, `troubleshooting.md`.
+- **2026-12-04** — A queued upload held up new renders, and footage was off topic. `jobs_repo.due` now runs renders
+  before `upload_queued` jobs. `query_variants(query, topic)` tries the scene query, its first two words, then the
+  video topic before "abstract background"; the single-word query (source of off-topic clips) is gone. `find_clip`
+  takes `topic` (stage passes `job.topic`); script prompts ask for queries that show the subject. Tests first:
+  `test_footage_common.py`, `test_pipeline.py`. Docs: `footage.md`, `quota-resume.md`.

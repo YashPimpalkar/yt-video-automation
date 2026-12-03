@@ -25,7 +25,7 @@ class TTS(Protocol):
 
 class Footage(Protocol):
     def find_clip(
-        self, query: str, orientation: str, min_seconds: float, exclude: set[str]
+        self, query: str, orientation: str, min_seconds: float, exclude: set[str], topic: str = ""
     ) -> ClipChoice: ...
 
     def download(self, choice: ClipChoice, out: Path) -> None: ...
