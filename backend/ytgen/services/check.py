@@ -9,6 +9,7 @@ from sqlalchemy import text
 
 from ytgen.core.config import Settings
 from ytgen.providers.http import client
+from ytgen.providers.upload.drive import drive_configured
 from ytgen.providers.upload.google_oauth import access_token, has_scope
 
 _FOOTAGE_KEYS = {"pixabay": "pixabay_api_key", "pexels": "pexels_api_key", "veo": "gemini_api_key"}
@@ -26,7 +27,7 @@ def configured_summary(s: Settings) -> dict[str, bool]:
         "nvidia": bool(s.nvidia_api_key),
         "footage": _footage_configured(s),
         "youtube": has_scope(s, "youtube.upload"),
-        "drive": has_scope(s, "drive.file"),
+        "drive": drive_configured(s),
         "storage": bool(s.aws_endpoint_url_s3),
         "auth": bool(s.neon_auth_jwks_url),
     }
@@ -66,7 +67,7 @@ def _checks(s: Settings) -> dict[str, Callable[[], str]]:
         checks["pixabay"] = lambda: _get(
             "https://pixabay.com/api/videos/", {}, {"key": xk, "q": "sky", "per_page": 3}
         )
-    if has_scope(s, "youtube.upload") or has_scope(s, "drive.file"):
+    if has_scope(s, "youtube.upload") or drive_configured(s):
         checks["google"] = lambda: "ok" if access_token(s) else "no token"
     return checks
 

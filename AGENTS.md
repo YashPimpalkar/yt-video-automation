@@ -185,3 +185,8 @@ neon deploy --env .env.local                   # apply neon.ts
   video topic before "abstract background"; the single-word query (source of off-topic clips) is gone. `find_clip`
   takes `topic` (stage passes `job.topic`); script prompts ask for queries that show the subject. Tests first:
   `test_footage_common.py`, `test_pipeline.py`. Docs: `footage.md`, `quota-resume.md`.
+- **2026-12-04** — Health check said "drive: not configured" with a valid token: `configured_summary` looked only for
+  the `drive.file` scope, but a `DRIVE_FOLDER_ID` needs the full `drive` scope. It now uses
+  `drive.drive_configured`. Google OAuth client + token added to the gitignored `.env.local` / `backend/.env.vercel`
+  (consent screen must be "In production", else sign-in is blocked and tokens expire in 7 days). Test first:
+  `test_check.py`. Docs: `troubleshooting.md`.
