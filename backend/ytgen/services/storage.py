@@ -5,6 +5,7 @@ from __future__ import annotations
 import shutil
 from pathlib import Path
 from typing import Any, Protocol
+from urllib.parse import urlsplit
 
 from ytgen.core.config import Settings
 
@@ -40,15 +41,20 @@ class LocalStorage:
         return (self.root / key).resolve().as_uri()
 
 
+_MIME = {".mp4": "video/mp4", ".jpg": "image/jpeg", ".wav": "audio/wav", ".json": "application/json"}
+
+
 class S3Storage:
     """Credentials, endpoint and region come from the AWS_* env vars Neon injects."""
 
-    def __init__(self, bucket: str, endpoint: str | None) -> None:
+    def __init__(self, bucket: str, endpoint: str | None, public_base: str | None = None) -> None:
         import boto3
         from boto3.s3.transfer import TransferConfig
         from botocore.config import Config
 
         self.bucket = bucket
+        # e.g. "/neon-storage": links become same-origin for browsers that can't resolve *.neon.tech
+        self.public_base = public_base.rstrip("/") if public_base else None
         # Fewer, smaller parallel parts: a 143 MB clip over 10 parallel connections got dropped.
         self.transfer = TransferConfig(multipart_chunksize=16 * 1024 * 1024, max_concurrency=4)
         self.s3: Any = boto3.client(
@@ -81,14 +87,19 @@ class S3Storage:
         return True
 
     def presign(self, key: str, seconds: int = 3600) -> str:
-        return str(
-            self.s3.generate_presigned_url(
-                "get_object", Params={"Bucket": self.bucket, "Key": key}, ExpiresIn=seconds
+        params = {"Bucket": self.bucket, "Key": key}
+        if mime := _MIME.get(Path(key).suffix):
+            params["ResponseContentType"] = (
+                mime  # play/show inline instead of downloading binary/octet-stream
             )
-        )
+        url = str(self.s3.generate_presigned_url("get_object", Params=params, ExpiresIn=seconds))
+        if not self.public_base:
+            return url
+        parts = urlsplit(url)
+        return f"{self.public_base}{parts.path}?{parts.query}"
 
 
 def make_storage(settings: Settings) -> Storage:
     if settings.aws_endpoint_url_s3:
-        return S3Storage(settings.storage_bucket, settings.aws_endpoint_url_s3)
+        return S3Storage(settings.storage_bucket, settings.aws_endpoint_url_s3, settings.storage_public_base)
     return LocalStorage(settings.work_dir / "storage")

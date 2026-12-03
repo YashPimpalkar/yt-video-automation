@@ -11,11 +11,20 @@ from ytgen.core.errors import NotConfigured, UploadFailed
 from ytgen.providers.http import client
 
 TOKEN_URL = "https://oauth2.googleapis.com/token"  # noqa: S105 - a URL, not a secret
+DRIVE_FILE = "https://www.googleapis.com/auth/drive.file"  # only files/folders this app created
+DRIVE_FULL = "https://www.googleapis.com/auth/drive"  # needed to write into a user's own folder
 SCOPES = [
     "https://www.googleapis.com/auth/youtube.upload",
     "https://www.googleapis.com/auth/youtube",
-    "https://www.googleapis.com/auth/drive.file",
+    DRIVE_FILE,
 ]
+
+
+def scopes_for(settings: Settings) -> list[str]:
+    """OAuth scopes to request: full Drive only when DRIVE_FOLDER_ID points at the user's own folder."""
+    return [*SCOPES[:-1], DRIVE_FULL if settings.drive_folder_id else DRIVE_FILE]
+
+
 _cache: dict[str, tuple[str, float]] = {}
 
 

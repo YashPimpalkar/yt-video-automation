@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import os
+import re
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # Folder with alembic.ini and assets/ (set YTGEN_HOME when the package is installed elsewhere, e.g. Docker).
@@ -53,20 +54,28 @@ class Settings(BaseSettings):
     database_url: str = "sqlite:///./ytgen.db"
     database_url_unpooled: str | None = None
     storage_bucket: str = "videos"
+    storage_public_base: str | None = None  # "/neon-storage" on Vercel: same-origin preview links
     aws_endpoint_url_s3: str | None = None
     work_dir: Path = Path("work")
 
     # Provider keys (all free tiers)
     gemini_api_key: str | None = None
     groq_api_key: str | None = None
+    nvidia_api_key: str | None = None  # build.nvidia.com free endpoints (nvapi-...)
     pexels_api_key: str | None = None
     pixabay_api_key: str | None = None
     yt_client_secret_json: str | None = None
     yt_token_json: str | None = None
+    # Drive copies go into this folder (ID or share link; needs scope `drive`). Unset: app-made "YTGen".
+    drive_folder_id: str | None = None
 
     # Provider priority lists (first available wins, then pinned per video)
-    llm_providers: str = "gemini:gemini-3.5-flash,groq:openai/gpt-oss-120b"
-    tts_providers: str = "gemini:gemini-3.8-flash-tts:Kore,groq:canopylabs/orpheus-v1-english:troy,piper"
+    llm_providers: str = (
+        "gemini:gemini-3.5-flash,groq:openai/gpt-oss-120b,"
+        "nvidia:nvidia/nemotron-3.5-super-vl-120b-a12b,nvidia:nvidia/nemotron-3.5-lightning-30b-a3b"
+    )
+    # No Groq Orpheus: Canopy Labs terms are personal/non-commercial use (see AGENTS.md rule 10).
+    tts_providers: str = "gemini:gemini-3.8-flash-tts:Kore,piper"
     captions_providers: str = "groq:whisper-large-v3-turbo,local:base"
     footage_provider: str = "pixabay"  # pixabay | pexels | veo
     veo_model: str | None = None  # e.g. veo-3.1-generate-preview; paid, off by default
@@ -96,6 +105,15 @@ class Settings(BaseSettings):
     github_repo: str | None = None
     github_dispatch_token: str | None = None
     github_workflow: str = "pipeline.yml"
+
+    @field_validator("drive_folder_id")
+    @classmethod
+    def _folder_id(cls, v: str | None) -> str | None:
+        """Accept a Drive share link (…/folders/<id>?usp=sharing) or a bare ID."""
+        if not v or not v.strip():
+            return None
+        m = re.search(r"/folders/([A-Za-z0-9_-]+)", v)
+        return m.group(1) if m else v.strip()
 
     @property
     def llm_refs(self) -> list[ProviderRef]:

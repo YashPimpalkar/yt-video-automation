@@ -12,6 +12,8 @@ const ROUTES = [
   { prefix: "/neon-auth", key: "VITE_NEON_AUTH_URL", ws: false },
   { prefix: "/neon-ops", key: "VITE_OPS_URL", ws: false },
   { prefix: "/neon-realtime", key: "VITE_NEON_REALTIME_URL", ws: true },
+  // Preview links from the API are `/neon-storage/...` when STORAGE_PUBLIC_BASE is set (see backend storage.py).
+  { prefix: "/neon-storage", key: "VITE_STORAGE_URL", ws: false },
 ];
 
 function sameOrigin(prefix: string, path: string, ws: boolean): string {

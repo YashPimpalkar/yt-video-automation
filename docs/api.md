@@ -38,5 +38,5 @@ catch-all rewrite made every request arrive as `/api/index` → 404; `api/index.
 API deps (FastAPI, PyJWT, boto3) live there; `requirements.txt` mirrors them (`tests/test_vercel_deps.py`).
 `.vercelignore` drops tests and pipeline files. Env vars (template: gitignored `backend/.env.vercel`):
 `DATABASE_URL`, `NEON_AUTH_BASE_URL`, `NEON_AUTH_JWKS_URL`, `ADMIN_EMAIL`, AWS/`STORAGE_BUCKET` (presigned video
-links), `GEMINI_API_KEY`, `GROQ_API_KEY` (scripts and topic ideas), `DISPATCH_MODE=github`, `GITHUB_REPO`,
+links), `GEMINI_API_KEY`, `GROQ_API_KEY`, `NVIDIA_API_KEY` (scripts and topic ideas), `DISPATCH_MODE=github`, `GITHUB_REPO`,
 `GITHUB_DISPATCH_TOKEN`, `CORS_ORIGINS` (only needed if the dashboard calls it cross-origin).

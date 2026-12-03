@@ -16,7 +16,7 @@ from ytgen.core.models import Script
 from ytgen.providers.footage.pexels import Pexels
 from ytgen.providers.footage.pixabay import Pixabay
 from ytgen.providers.llm.gemini import GeminiLLM
-from ytgen.providers.llm.openai_compat import GROQ_BASE, ChatLLM
+from ytgen.providers.llm.openai_compat import GROQ_BASE, NVIDIA_BASE, ChatLLM
 from ytgen.providers.tts.gemini import GeminiTTS
 
 GEMINI = "https://generativelanguage.googleapis.com/v1beta/models"
@@ -49,6 +49,58 @@ def test_groq_chat_json() -> None:
         return_value=httpx.Response(200, json={"choices": [{"message": {"content": json.dumps(SCRIPT)}}]})
     )
     assert ChatLLM("groq", GROQ_BASE, "k", "openai/gpt-oss-120b").generate_json("p", Script).hook
+
+
+@respx.mock
+def test_nvidia_factory_turns_thinking_off() -> None:
+    """Nemotron spends the whole token budget on hidden reasoning (empty content) unless thinking is off."""
+    from ytgen.core.config import Settings
+    from ytgen.core.models import Pin
+    from ytgen.providers import registry
+
+    route = respx.post(f"{NVIDIA_BASE}/chat/completions").mock(
+        return_value=httpx.Response(200, json={"choices": [{"message": {"content": json.dumps(SCRIPT)}}]})
+    )
+    registry.load_all()
+    pin = Pin(provider="nvidia", model="nvidia/nemotron-3.5-lightning-30b-a3b")
+    llm = registry.create("llm", pin, Settings(database_url="sqlite://", nvidia_api_key="k"))
+    llm.generate_json("p", Script)
+    body = json.loads(route.calls.last.request.content)
+    assert body["chat_template_kwargs"] == {"enable_thinking": False}
+    assert body["model"] == "nvidia/nemotron-3.5-lightning-30b-a3b"
+
+
+@respx.mock
+def test_nvidia_chat_uses_max_tokens_and_model() -> None:
+    route = respx.post(f"{NVIDIA_BASE}/chat/completions").mock(
+        return_value=httpx.Response(200, json={"choices": [{"message": {"content": json.dumps(SCRIPT)}}]})
+    )
+    llm = ChatLLM(
+        "nvidia", NVIDIA_BASE, "k", "mistralai/mistral-large-4-1t-a52b", max_tokens_field="max_tokens"
+    )
+    assert llm.generate_json("p", Script).hook
+    body = json.loads(route.calls.last.request.content)
+    assert body["model"] == "mistralai/mistral-large-4-1t-a52b"
+    assert body["max_tokens"] == 8000 and "max_completion_tokens" not in body
+    assert route.calls.last.request.headers["authorization"] == "Bearer k"
+
+
+@respx.mock
+def test_chat_json_tolerates_reasoning_and_fences() -> None:
+    content = "<think>plan the video</think>\n```json\n" + json.dumps(SCRIPT) + "\n```"
+    respx.post(f"{NVIDIA_BASE}/chat/completions").mock(
+        return_value=httpx.Response(200, json={"choices": [{"message": {"content": content}}]})
+    )
+    assert ChatLLM("nvidia", NVIDIA_BASE, "k", "m").generate_json("p", Script).title == SCRIPT["title"]
+
+
+@respx.mock
+def test_nvidia_429_is_quota() -> None:
+    respx.post(f"{NVIDIA_BASE}/chat/completions").mock(
+        return_value=httpx.Response(429, json={"detail": "Too Many Requests"})
+    )
+    with pytest.raises(QuotaExhausted):
+        ChatLLM("nvidia", NVIDIA_BASE, "k", "m").generate_json("p", Script)
 
 
 @respx.mock

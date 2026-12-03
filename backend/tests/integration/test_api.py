@@ -19,7 +19,7 @@ from app.deps import (
 from app.main import create_app
 from tests.integration.fakes import Calls, FakeLLM
 from ytgen.core.config import Settings
-from ytgen.core.models import JobStatus
+from ytgen.core.models import JobStatus, Pin
 from ytgen.db.repositories import jobs as jobs_repo
 from ytgen.db.repositories import topics as topics_repo
 
@@ -30,6 +30,13 @@ TOKENS = {
     "user": Claims(sub="u1", email="user@example.com"),
     "other": Claims(sub="u2", email="other@example.com"),
 }
+
+
+class DictPool(dict[str, object]):
+    """Fake LLM pool: provider name -> fake LLM (the real pool builds the pinned model)."""
+
+    def get_llm(self, pin: Pin) -> object:
+        return self[pin.provider]
 
 
 def verifier(token: str) -> Claims:
@@ -68,7 +75,7 @@ def ctx(
     app.dependency_overrides[get_verifier] = lambda: verifier
     app.dependency_overrides[get_dispatcher] = lambda: dispatcher
     app.dependency_overrides[get_auth_admin] = lambda: AuthAdmin()
-    app.dependency_overrides[get_llm_pool] = lambda: (
+    app.dependency_overrides[get_llm_pool] = lambda: DictPool(
         LLM_POOL.get("pool") or {"gemini": FakeLLM("gemini", calls)}
     )
     with TestClient(app) as client:

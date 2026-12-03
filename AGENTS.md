@@ -28,6 +28,10 @@ itself. A dashboard with login and per-user permissions controls it.
    frontend `lint`, `typecheck`, `test`, `build`; Docker image builds.
 8. **Migrations are append-only** (Alembic, run with `DATABASE_URL_UNPOOLED`). Never edit a shipped migration.
 9. **UI is responsive** (mobile, tablet, desktop). Tailwind utility classes inline; no other CSS files.
+10. **Only commercially usable providers by default.** The channel may be monetized, so a provider whose terms
+    forbid commercial use is never in a default list. **Groq Orpheus (Canopy Labs) is not used**: its terms say
+    personal use only (decided 2026-12-03). The module `tts/groq_orpheus.py` stays for swappability, but don't add
+    it back to `TTS_PROVIDERS`. Check a new provider's terms before adding it.
 
 ## Layout
 
@@ -135,4 +139,36 @@ neon deploy --env .env.local                   # apply neon.ts
   to `NEON_AUTH_BASE_URL`, drops `X-Forwarded-*`, strips cookie `Domain`; `frontend/vercel.json` sends `/neon-auth/*`
   there (`/neon-ops/*` still goes straight to Neon, which accepts it). Tests first: `test_neon_auth_proxy.py`.
   Docs: `api.md`, `dashboard.md`, `troubleshooting.md`.
-
+- **2026-12-03** — NVIDIA (build.nvidia.com free endpoints) as LLM fallbacks after Groq:
+  `nvidia:mistralai/mistral-large-4-1t-a52b`, then `nvidia:nvidia/nemotron-3.5-lightning-30b-a3b` (IDs from the model
+  pages). `llm/openai_compat.py` registers `nvidia` (sends `max_tokens`) and now extracts the JSON object from replies
+  wrapped in `<think>` text or code fences. Fix found on the way: the API's LLM pool built a provider's *first*
+  model whatever the pin said, so two models of one provider were one fallback; `get_llm(pin)` now builds the pinned
+  model. New secret `NVIDIA_API_KEY` (env, pipeline.yml, Vercel API env, health check). No free NVIDIA TTS/ASR
+  endpoint, so voice and captions are unchanged. Tests first: `test_providers_http.py`, `test_llm_pool.py`,
+  `test_config.py`, `test_check.py`. Docs: `config.md`, `modules.md`, `setup.md`, `api.md`, `github-actions.md`.
+- **2026-12-03** — Groq Orpheus voice dropped from the default `TTS_PROVIDERS` (now `gemini…:Kore,piper`): its Canopy
+  Labs terms allow personal use only, and the channel may be monetized. New rule 10 (only commercially usable
+  providers by default). Saved dashboard settings had no TTS override, so nothing else to change. Tests first:
+  `test_config.py`; `test_pipeline.py` pinning test now falls back to Piper. Docs: `voice.md`, `setup.md`,
+  `config.md`, `modules.md`.
+- **2026-12-03** — NVIDIA fixed after the first live test with a real key: Nemotron returned empty content (all tokens
+  went to hidden reasoning) and Mistral Large 4 timed out (also at 240 s with `reasoning_effort=low`). The `nvidia`
+  factory now sends `chat_template_kwargs.enable_thinking=false` (`ChatLLM.extra`); defaults are
+  `nvidia:nvidia/nemotron-3.5-super-vl-120b-a12b` then `nvidia:nvidia/nemotron-3.5-lightning-30b-a3b` (both returned
+  a valid script in ~5 s). Tests first: `test_providers_http.py`, `test_config.py`. Docs: `modules.md`, `config.md`,
+  `setup.md`.
+- **2026-12-03** — `DRIVE_FOLDER_ID`: Drive copies go into the user's own folder (ID or share link; the ID is taken
+  from the link). `drive.file` can't write into folders the app didn't create, so with a folder set `ytgen auth`
+  asks for the full `drive` scope (`google_oauth.scopes_for`) and Drive counts as configured only with that scope;
+  without it the app keeps its own `YTGen/`. Folder ID and the Pixabay key added to the gitignored `.env.local` /
+  `backend/.env.vercel`; `pipeline.yml` reads `vars.DRIVE_FOLDER_ID`. Tests first: `test_drive_folder.py`.
+  Docs: `drive-fallback.md`, `config.md`, `github-actions.md`.
+- **2026-12-03** — Video preview failed with `DNS_PROBE_FINISHED_NXDOMAIN` (presigned link pointed at
+  `*.storage….neon.tech`). `S3Storage.presign` now returns same-origin `/neon-storage/...` links when
+  `STORAGE_PUBLIC_BASE` is set, and sets `ResponseContentType` (`video/mp4`, …) so the browser plays instead of
+  downloading; `frontend/vercel.json` rewrites `/neon-storage/*` to storage (Neon storage accepts Vercel's forwarded
+  headers — tested); the dev proxy has the same route (`VITE_STORAGE_URL`). `e2e_live.py` keeps direct links.
+  Data fix: 3 queued jobs pinned to Groq Orpheus with no voiced scene had the TTS pin cleared (rule 10); they pin a
+  working voice when they reach the voice stage. Tests first: `test_storage_presign.py`, `neonProxy.test.ts`.
+  Docs: `config.md`, `dashboard.md`, `troubleshooting.md`.

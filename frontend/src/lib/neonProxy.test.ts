@@ -35,6 +35,12 @@ describe("neonProxy", () => {
     expect(define).not.toHaveProperty("import.meta.env.VITE_NEON_REALTIME_URL");
   });
 
+  it("dev: proxies object storage too when VITE_STORAGE_URL is set (same-origin preview links)", () => {
+    const { proxy } = neonProxy({ ...env, VITE_STORAGE_URL: "https://br-x.storage.example.neon.tech", NEON_DEV_PROXY: "1" });
+    expect(proxy["/neon-storage"]?.target).toBe("https://br-x.storage.example.neon.tech");
+    expect(proxy["/neon-storage"]?.rewrite?.("/neon-storage/videos/a.mp4")).toBe("/videos/a.mp4");
+  });
+
   it("skips services whose URL is not set", () => {
     const { define } = neonProxy({ VITE_NEON_AUTH_URL: env.VITE_NEON_AUTH_URL, NEON_PROXY: "1" });
     expect(Object.keys(define)).toEqual(["import.meta.env.VITE_NEON_AUTH_URL"]);

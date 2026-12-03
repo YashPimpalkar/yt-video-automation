@@ -23,6 +23,7 @@ file sets public DNS. See [troubleshooting.md](troubleshooting.md).
 |---|---|---|
 | `GEMINI_API_KEY` | aistudio.google.com → Get API key | script, voice |
 | `GROQ_API_KEY` | console.groq.com → API keys | fallback script, captions |
+| `NVIDIA_API_KEY` | build.nvidia.com → any model → Get API Key (`nvapi-…`) | 3rd/4th script fallback (Nemotron 3.5 Super, Nemotron 3.5 Lightning) |
 | `PIXABAY_API_KEY` | log in at pixabay.com, key shown on pixabay.com/api/docs | footage |
 | `PEXELS_API_KEY` | pexels.com/api (new keys paused 2026-12) | footage, optional |
 | `YT_CLIENT_SECRET_JSON`, `YT_TOKEN_JSON` | Google Cloud OAuth desktop client, then `ytgen auth` | YouTube + Drive |
@@ -38,10 +39,10 @@ file sets public DNS. See [troubleshooting.md](troubleshooting.md).
 
 Uploads from unaudited API projects stay private until Google's audit; review mode works without it.
 
-## Groq Orpheus voice
+## Groq Orpheus voice (not used)
 
-Accept the model terms once at console.groq.com (Playground → `canopylabs/orpheus-v1-english`); until then the TTS
-list skips it and uses the next voice.
+Not in the voice list: Canopy Labs' terms for it are personal use only, and the channel may be monetized
+(AGENTS.md rule 10). Don't accept its terms for this project; Gemini TTS falls back to Piper.
 
 ## Hosting
 

@@ -16,8 +16,14 @@ def test_parse_provider_list_empty() -> None:
 
 def test_settings_defaults_are_free_providers() -> None:
     s = Settings(database_url="sqlite://")
-    assert [r.provider for r in s.llm_refs] == ["gemini", "groq"]
+    assert [r.provider for r in s.llm_refs] == ["gemini", "groq", "nvidia", "nvidia"]
+    assert [r.model for r in s.llm_refs][2:] == [
+        "nvidia/nemotron-3.5-super-vl-120b-a12b",
+        "nvidia/nemotron-3.5-lightning-30b-a3b",
+    ]
     assert s.tts_refs[0].provider == "gemini"
+    # Groq Orpheus (Canopy Labs) terms are personal/non-commercial use: never a default channel voice.
+    assert [r.provider for r in s.tts_refs] == ["gemini", "piper"]
     assert s.captions_refs[0].model == "whisper-large-v3-turbo"
     assert s.publish_mode == "review"
     assert s.format_list == ["short", "long"]

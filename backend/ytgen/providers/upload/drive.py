@@ -1,4 +1,7 @@
-"""Google Drive fallback: MP4, thumbnail and metadata.json in YTGen/<date>-<slug>/ (scope drive.file)."""
+"""Google Drive fallback: MP4, thumbnail and metadata.json in <root>/<date>-<slug>/.
+
+Root is DRIVE_FOLDER_ID (the user's folder; needs scope `drive`) or else the app's own `YTGen` folder
+(scope `drive.file`, which can't see folders the app didn't create)."""
 
 from __future__ import annotations
 
@@ -60,7 +63,7 @@ class Drive:
         self, video: Path, thumbnail: Path | None, script: Script, privacy: str, publish_at: datetime | None
     ) -> UploadResult:
         try:
-            root = self._folder("YTGen", None)
+            root = self.settings.drive_folder_id or self._folder("YTGen", None)
             folder = self._folder(f"{datetime.now(UTC):%Y-%m-%d}-{slug(script.title)}", root)
             meta = video.with_name("metadata.json")
             meta.write_text(json.dumps(script.model_dump(), indent=2, ensure_ascii=False), encoding="utf-8")
@@ -75,6 +78,12 @@ class Drive:
         )
 
 
-@register("upload", "drive", configured=lambda s: has_scope(s, "drive.file"))
+def drive_configured(s: Settings) -> bool:
+    if s.drive_folder_id:
+        return has_scope(s, "/auth/drive")
+    return has_scope(s, "drive.file") or has_scope(s, "/auth/drive")
+
+
+@register("upload", "drive", configured=drive_configured)
 def _factory(settings: Settings, pin: Pin) -> Drive:
     return Drive(settings)

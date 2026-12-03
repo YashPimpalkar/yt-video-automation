@@ -116,7 +116,7 @@ def test_tts_quota_pauses_and_resumes_on_same_model(
         session_factory,
         tmp_path,
         calls,
-        tts={"gemini": gemini, "groq": FakeTTS("groq", calls)},
+        tts={"gemini": gemini, "piper": FakeTTS("piper", calls)},
         youtube=FakeUploader("youtube", calls),
         clock=clock,
     )
@@ -131,10 +131,10 @@ def test_tts_quota_pauses_and_resumes_on_same_model(
     with session_factory() as s:
         assert quota_repo.blocked_keys(s, clock.now) == {"gemini:gemini-3.8-flash-tts"}
 
-    # A new video started while Gemini is blocked pins Groq for all its scenes.
+    # A new video started while Gemini is blocked pins the next voice (Piper) for all its scenes.
     other = new_job(session_factory)
     run_job(other, ctx)
-    assert get(session_factory, other).pinned["tts"]["provider"] == "groq"
+    assert get(session_factory, other).pinned["tts"]["provider"] == "piper"
 
     # After the reset the first job resumes on Gemini and only voices the missing scenes.
     clock.now = job.resume_at + timedelta(seconds=1)

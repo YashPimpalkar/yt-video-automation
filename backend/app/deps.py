@@ -75,13 +75,9 @@ class _LazyLLMs(dict[str, Any]):
         )
         self._settings, self._registry = settings, registry
 
-    def __getitem__(self, name: str) -> Any:
-        from ytgen.core.models import Pin
-
-        ref = next((r for r in self._settings.llm_refs if r.provider == name), None)
-        return self._registry.create(
-            "llm", Pin(provider=name, model=ref.model if ref else ""), self._settings
-        )
+    def get_llm(self, pin: Any) -> Any:
+        """The model the pin names (two refs of one provider are two different models)."""
+        return self._registry.create("llm", pin, self._settings)
 
 
 @dataclass

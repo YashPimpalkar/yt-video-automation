@@ -12,8 +12,8 @@ Free for public repos (Actions minutes and GHCR).
 ## Secrets (repo → Settings → Secrets and variables → Actions)
 
 `DATABASE_URL`, `DATABASE_URL_UNPOOLED`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_ENDPOINT_URL_S3`,
-`AWS_REGION`, `GEMINI_API_KEY`, `GROQ_API_KEY`, `PIXABAY_API_KEY` (or `PEXELS_API_KEY`), `YT_CLIENT_SECRET_JSON`, `YT_TOKEN_JSON`.
-Variable (optional): `STORAGE_BUCKET`. Other settings live in the DB (dashboard Settings page).
+`AWS_REGION`, `GEMINI_API_KEY`, `GROQ_API_KEY`, `NVIDIA_API_KEY`, `PIXABAY_API_KEY` (or `PEXELS_API_KEY`), `YT_CLIENT_SECRET_JSON`, `YT_TOKEN_JSON`.
+Variables (optional): `STORAGE_BUCKET`, `DRIVE_FOLDER_ID`. Other settings live in the DB (dashboard Settings page).
 
 ## Who can start a run
 

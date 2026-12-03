@@ -13,6 +13,7 @@ os.environ["YTGEN_ENV_FILES"] = ""
 for _key in (
     "GEMINI_API_KEY",
     "GROQ_API_KEY",
+    "NVIDIA_API_KEY",
     "PEXELS_API_KEY",
     "PIXABAY_API_KEY",
     "YT_TOKEN_JSON",

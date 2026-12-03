@@ -221,9 +221,10 @@ def auth(drive_only: bool = False) -> None:
     """One-time Google login in a browser; prints the token JSON for the YT_TOKEN_JSON secret."""
     from google_auth_oauthlib.flow import InstalledAppFlow
 
-    from ytgen.providers.upload.google_oauth import SCOPES, client_info
+    from ytgen.providers.upload.google_oauth import client_info, scopes_for
 
-    scopes = SCOPES[-1:] if drive_only else SCOPES
+    scopes = scopes_for(get_settings())
+    scopes = scopes[-1:] if drive_only else scopes
     flow = InstalledAppFlow.from_client_config({"installed": client_info(get_settings())}, scopes)
     creds = flow.run_local_server(port=0, prompt="consent", access_type="offline")
     typer.echo(json.dumps({"refresh_token": creds.refresh_token, "scopes": scopes}))

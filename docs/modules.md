@@ -9,9 +9,10 @@ provider; nothing else names a provider. To add one: write the class implementin
 |---|---|---|---|---|
 | llm | `gemini` | `llm/gemini.py` | yes | JSON schema output |
 | llm | `groq` | `llm/openai_compat.py` | yes | OpenAI-compatible; 8k tokens/min |
+| llm | `nvidia` | `llm/openai_compat.py` | yes (trial endpoints) | `integrate.api.nvidia.com`; `max_tokens`; thinking off (`chat_template_kwargs.enable_thinking=false`), else Nemotron returns empty content; replies may carry fences (JSON object is extracted); Mistral Large 4 not default (free endpoint timed out at 240 s); inputs are logged by NVIDIA |
 | llm | `neon` | `llm/openai_compat.py` | needs Neon credits | Neon AI Gateway |
 | tts | `gemini` | `tts/gemini.py` | yes | PCM → WAV |
-| tts | `groq` | `tts/groq_orpheus.py` | yes | accept terms first; English |
+| tts | `groq` | `tts/groq_orpheus.py` | yes | **not used**: Canopy Labs terms are personal/non-commercial (AGENTS.md rule 10) |
 | tts | `piper` | `tts/piper.py` | yes, local | needs `piper` extra + voice model |
 | captions | `groq` | `captions/groq_whisper.py` | yes | word timestamps |
 | captions | `local` | `captions/local_whisper.py` | yes, local | faster-whisper (`local-whisper` extra) |

@@ -7,6 +7,7 @@ def test_configured_summary_lists_missing_keys() -> None:
     summary = configured_summary(s)
     assert summary["gemini"] is True
     assert summary["groq"] is False
+    assert summary["nvidia"] is False
     assert summary["footage"] is False  # default provider pixabay, no key
     assert summary["youtube"] is False
 

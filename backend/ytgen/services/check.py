@@ -23,6 +23,7 @@ def configured_summary(s: Settings) -> dict[str, bool]:
     return {
         "gemini": bool(s.gemini_api_key),
         "groq": bool(s.groq_api_key),
+        "nvidia": bool(s.nvidia_api_key),
         "footage": _footage_configured(s),
         "youtube": has_scope(s, "youtube.upload"),
         "drive": has_scope(s, "drive.file"),
@@ -49,6 +50,11 @@ def _checks(s: Settings) -> dict[str, Callable[[], str]]:
         gk = s.groq_api_key
         checks["groq"] = lambda: _get(
             "https://api.groq.com/openai/v1/models", {"Authorization": f"Bearer {gk}"}
+        )
+    if s.nvidia_api_key:
+        nk = s.nvidia_api_key
+        checks["nvidia"] = lambda: _get(
+            "https://integrate.api.nvidia.com/v1/models", {"Authorization": f"Bearer {nk}"}
         )
     if s.pexels_api_key and s.footage_provider == "pexels":
         pk = s.pexels_api_key

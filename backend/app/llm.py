@@ -24,7 +24,7 @@ def call_llm[T](
     hits: list[tuple[str, QuotaExhausted]] = []
 
     def attempt(pin: Pin) -> T:
-        return fn(pool[pin.provider])
+        return fn(pool.get_llm(pin))
 
     try:
         result, hits = first_success(

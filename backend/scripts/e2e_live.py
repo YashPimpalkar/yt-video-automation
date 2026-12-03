@@ -87,7 +87,7 @@ def main() -> int:
     from ytgen.core.config import Settings
     from ytgen.services.storage import make_storage
 
-    store = make_storage(Settings())
+    store = make_storage(Settings(storage_public_base=None))  # direct link: no browser rewrite here
     with tempfile.TemporaryDirectory() as tmp:
         src, dst = Path(tmp) / "a.txt", Path(tmp) / "b.txt"
         src.write_text("hello storage")
