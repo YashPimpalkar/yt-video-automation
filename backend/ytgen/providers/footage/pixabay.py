@@ -31,7 +31,12 @@ def candidates(hits: list[dict[str, Any]]) -> list[Candidate]:
             if f.get("url") and f.get("width") and f.get("height"):
                 out.append(
                     Candidate(
-                        str(hit.get("id")), f["url"], f["width"], f["height"], float(hit.get("duration") or 0)
+                        str(hit.get("id")),
+                        f["url"],
+                        f["width"],
+                        f["height"],
+                        float(hit.get("duration") or 0),
+                        int(f.get("size") or 0),
                     )
                 )
     return out

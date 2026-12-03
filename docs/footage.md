@@ -3,7 +3,8 @@
 `stage_footage` uses `FOOTAGE_PROVIDER` (default `pixabay`; `pexels` if you already have a key; `veo` paid,
 untested). One search per scene `search_query`; if nothing fits, shorter versions of the query and finally
 "abstract background" (`footage/common.py::query_variants`). The best file is picked in one pass
-(`common.py::best_clip`): long enough for the scene > right orientation > short side closest to 1080 px.
+(`common.py::best_clip`): long enough for the scene > right orientation > file ≤ 40 MB (`MAX_CLIP_BYTES`; Pixabay
+reports sizes, Pexels doesn't) > short side closest to 1080 px.
 Providers only turn their API response into `Candidate`s, so a new source is one small file.
 Picks are sequential (cheap); downloads run with `DOWNLOAD_CONCURRENCY`.
 

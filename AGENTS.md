@@ -108,4 +108,8 @@ neon deploy --env .env.local                   # apply neon.ts
   `ytgen run --no-upload` could have uploaded once targets were saved on the dashboard (`Context.overrides`, applied
   after DB settings). Tests first: `test_http_errors.py`, `test_pipeline.py`; conftest stubs real sleeps.
   Docs: `quota-resume.md`, `config.md`.
+- **2026-12-03** — Second real-render fix: a 143 MB Pixabay clip broke the multipart upload to Neon storage. Clips now
+  carry `size` and `best_clip` prefers files ≤ 40 MB (`MAX_CLIP_BYTES`); `S3Storage` uses 16 MB parts, 4 in parallel,
+  and botocore standard retries (6). Tests first: `test_footage_common.py`, `test_pixabay_pick.py`. Docs:
+  `footage.md`, `database.md`, `troubleshooting.md` (also the Neon Auth `EMAIL_NOT_VERIFIED` sign-in error).
 

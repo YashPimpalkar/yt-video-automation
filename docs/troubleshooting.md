@@ -14,3 +14,5 @@
 | `alembic` can't find `script_location` | wrong working dir | image sets `YTGEN_HOME=/app` |
 | Pexels "new API key issuance is paused" | Pexels stopped issuing keys | use Pixabay (default); see [footage.md](footage.md) |
 | Pixabay 429 | 100 requests/min limit | job pauses and resumes automatically |
+| Sign-in says "Email verification required" (`EMAIL_NOT_VERIFIED`) | Neon Auth "Verify email at signup" is on | turn it off in Neon Console → Auth → Settings, or verify the address |
+| Footage stage: "Connection was closed" from the storage endpoint | very large clip (> 100 MB) | clips ≤ 40 MB are preferred now; `ytgen retry <job>` |

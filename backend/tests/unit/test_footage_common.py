@@ -31,3 +31,21 @@ def test_query_variants_broaden_and_dedupe() -> None:
     ]
     assert query_variants("sky") == ["sky", "abstract background"]
     assert query_variants("") == ["abstract background"]
+
+
+def test_best_clip_prefers_files_under_the_size_cap() -> None:
+    cands = [
+        Candidate("1", "big-1080", 1920, 1080, 30, size=143_000_000),
+        Candidate("1", "ok-720", 1280, 720, 30, size=30_000_000),
+    ]
+    choice = best_clip(cands, orientation="landscape", min_seconds=5, exclude=set())
+    assert choice is not None and choice.url == "ok-720"
+
+
+def test_unknown_size_counts_as_fine() -> None:
+    cands = [
+        Candidate("1", "unknown-1080", 1920, 1080, 30),
+        Candidate("1", "small-720", 1280, 720, 30, size=5),
+    ]
+    choice = best_clip(cands, orientation="landscape", min_seconds=5, exclude=set())
+    assert choice is not None and choice.url == "unknown-1080"

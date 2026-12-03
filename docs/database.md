@@ -13,5 +13,5 @@ Neon Postgres (project `withered-paper-45569284`, branch `production`). SQLAlche
 | `settings` | dashboard-editable settings (one JSON row) |
 | `alembic_version` | migration state |
 
-Indexes: jobs by status, (status, resume_at), created_by, created_at; topics by status. Object Storage (bucket `videos`, private) holds
+Indexes: jobs by status, (status, resume_at), created_by, created_at; topics by status. Object Storage (bucket `videos`, private; uploads use 16 MB parts × 4 in parallel and 6 standard retries) holds
 renders, thumbnails and per-scene audio; the API hands out presigned URLs (`GET /api/jobs/{id}/video-url`).

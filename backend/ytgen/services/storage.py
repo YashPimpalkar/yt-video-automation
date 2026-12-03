@@ -45,17 +45,24 @@ class S3Storage:
 
     def __init__(self, bucket: str, endpoint: str | None) -> None:
         import boto3
+        from boto3.s3.transfer import TransferConfig
         from botocore.config import Config
 
         self.bucket = bucket
+        # Fewer, smaller parallel parts: a 143 MB clip over 10 parallel connections got dropped.
+        self.transfer = TransferConfig(multipart_chunksize=16 * 1024 * 1024, max_concurrency=4)
         self.s3: Any = boto3.client(
             "s3",
             endpoint_url=endpoint,
-            config=Config(s3={"addressing_style": "path"}, signature_version="s3v4"),
+            config=Config(
+                s3={"addressing_style": "path"},
+                signature_version="s3v4",
+                retries={"max_attempts": 6, "mode": "standard"},  # retries dropped connections and 5xx
+            ),
         )
 
     def put(self, key: str, path: Path) -> None:
-        self.s3.upload_file(str(path), self.bucket, key)  # multipart + streaming for big files
+        self.s3.upload_file(str(path), self.bucket, key, Config=self.transfer)  # multipart, streamed
 
     def get(self, key: str, path: Path) -> bool:
         if not self.exists(key):
