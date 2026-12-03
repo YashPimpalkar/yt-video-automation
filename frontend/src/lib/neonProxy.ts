@@ -3,8 +3,9 @@ import type { ProxyOptions } from "vite";
 /**
  * Some networks' DNS refuses *.neon.tech, so the browser reaches Neon through the dashboard's own origin:
  * - NEON_DEV_PROXY=1 (docker compose `web`): the Vite dev server proxies auth, ops and realtime.
- * - NEON_PROXY=1 (Vercel build): `frontend/vercel.json` rewrites /neon-auth and /neon-ops. Vercel rewrites can't
- *   carry WebSockets, so Realtime stays direct (on blocked networks the dashboard falls back to polling).
+ * - NEON_PROXY=1 (Vercel build): `frontend/vercel.json` rewrites /neon-ops to Neon and /neon-auth to the API's
+ *   proxy route (Neon Auth rejects the X-Forwarded-Host that Vercel rewrites add). Rewrites can't carry
+ *   WebSockets, so Realtime stays direct (on blocked networks the dashboard falls back to polling).
  * The client URLs become `location.origin + prefix + path`, so they work on any domain.
  */
 const ROUTES = [

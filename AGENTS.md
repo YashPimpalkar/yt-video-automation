@@ -130,4 +130,9 @@ neon deploy --env .env.local                   # apply neon.ts
   polling. Proxy logic moved from `vite.config.ts` to `src/lib/neonProxy.ts` (URLs are now `location.origin`-based, so
   `DEV_ORIGIN` is gone). Tests first: `neonProxy.test.ts`. Frontend tests need Node 24 (the `web` container); Node 20
   fails to start Vitest workers. Docs: `dashboard.md`, `troubleshooting.md`.
+- **2026-12-03** — That rewrite got `HTTP 400 INVALID_HOSTNAME`: Neon Auth rejects requests with `X-Forwarded-Host`,
+  which every Vercel rewrite adds. New API route `/neon-auth/{path}` (`app/routes/neon_auth_proxy.py`) forwards only
+  to `NEON_AUTH_BASE_URL`, drops `X-Forwarded-*`, strips cookie `Domain`; `frontend/vercel.json` sends `/neon-auth/*`
+  there (`/neon-ops/*` still goes straight to Neon, which accepts it). Tests first: `test_neon_auth_proxy.py`.
+  Docs: `api.md`, `dashboard.md`, `troubleshooting.md`.
 

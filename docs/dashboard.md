@@ -32,9 +32,12 @@ Env: `frontend/.env.local` from `frontend/.env.example` (`VITE_NEON_AUTH_URL`, `
 Project `yt-video-automation` (`https://yt-video-automation-three.vercel.app`), Root Directory `frontend/`,
 framework Vite, env vars as above. `frontend/vercel.json` rewrites `/api/*` to `https://yt-video-automation-api.vercel.app`
 (same-origin `/api`, so no CORS). The build runs with `NEON_PROXY=1` (`buildCommand` in `vercel.json`), so Neon Auth and
-the ops function are also called same-origin (`/neon-auth/*`, `/neon-ops/*` rewritten to Neon) and the dashboard works
+the ops function are also called same-origin and the dashboard works
 on networks whose DNS refuses `*.neon.tech`. Realtime is a WebSocket, which Vercel rewrites can't carry, so it stays
-direct; where it is blocked the dashboard polls instead. If the Neon branch changes, update the two rewrite hosts.
+direct; where it is blocked the dashboard polls instead. `/neon-ops/*` is rewritten straight to the ops function;
+`/neon-auth/*` goes to the API's proxy route (`backend/app/routes/neon_auth_proxy.py`), because Neon Auth answers
+`INVALID_HOSTNAME` to the `X-Forwarded-Host` header that every Vercel rewrite adds. If the Neon branch changes,
+update the ops rewrite host.
 Add the dashboard's domain
 to Neon Auth trusted domains and to `CORS_ORIGINS` of the `ops` function (`neon deploy`).
 

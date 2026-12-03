@@ -26,6 +26,10 @@
 `/render`, `/upload`, `/run` queue the job and call `app/dispatch.py` (GitHub `workflow_dispatch`, or a local
 `ytgen tick` in compose). Local: `docker compose up -d api` → http://localhost:8010.
 
+`/neon-auth/{path}` (no auth, any method) forwards to `NEON_AUTH_BASE_URL` — only that host and path prefix —
+without `X-Forwarded-*` headers and with cookie `Domain` stripped, so the hosted dashboard can sign in on networks
+whose DNS refuses `*.neon.tech` (Neon Auth rejects forwarded-host requests, so a plain Vercel rewrite can't do it).
+
 ## Vercel
 
 Project `yt-video-automation-api` (`https://yt-video-automation-api.vercel.app`), Root Directory `backend/`,

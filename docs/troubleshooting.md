@@ -4,6 +4,7 @@
 |---|---|---|
 | `could not translate host name ... neon.tech` locally | ISP DNS refuses new Neon hosts | run via `docker compose` (public DNS set) |
 | Dashboard sign-in shows `Failed to fetch` | browser can't resolve `*.neon.tech` | Vercel build proxies auth via `/neon-auth` (`NEON_PROXY=1`); locally use `docker compose --profile web up web` |
+| Sign-in `HTTP 400` `INVALID_HOSTNAME` | request to Neon Auth carried `X-Forwarded-Host` (a Vercel rewrite) | route `/neon-auth` through the API proxy, not straight to Neon |
 | Port 8000 in use | another service | API maps to 8010 |
 | `POST /api/scripts` → 502 "high demand" | every LLM in the list is down | retry later or add another provider |
 | 429 "quota used up" | free daily limit | waits for reset; see [quota-resume.md](quota-resume.md) |
