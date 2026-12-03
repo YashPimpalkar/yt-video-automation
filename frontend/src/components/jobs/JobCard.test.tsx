@@ -1,0 +1,71 @@
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+import type { Job } from "../../api/types";
+import { MeContext } from "../../auth/context";
+import { JobCard } from "./JobCard";
+
+const job: Job = {
+  id: "j1",
+  topic: "Why the Moon drifts",
+  format: "short",
+  status: "awaiting_approval",
+  stage: "done",
+  progress: 100,
+  created_by: "u",
+  pinned: { llm: { provider: "gemini", model: "gemini-3.5-flash", voice: null } },
+  script: { title: "Moon drift", description: "", tags: [], scenes: [] },
+  resume_at: null,
+  waiting_api: null,
+  error: null,
+  youtube_id: "abc123",
+  drive_url: null,
+  created_at: "2026-12-03T10:00:00Z",
+  updated_at: "2026-12-03T10:00:00Z",
+};
+const me = (permissions: string[]) => ({ id: "u", email: "u@x", role: "user", permissions, all_permissions: [] });
+
+describe("<JobCard>", () => {
+  it("shows status, pinned model, YouTube link and permitted actions", async () => {
+    const onAction = vi.fn();
+    render(
+      <MeContext.Provider value={me(["video.approve"])}>
+        <JobCard job={job} onAction={onAction} />
+      </MeContext.Provider>,
+    );
+    expect(screen.getByText("Moon drift")).toBeInTheDocument();
+    expect(screen.getByText("Awaiting approval")).toBeInTheDocument();
+    expect(screen.getByText(/gemini-3.5-flash/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "YouTube" })).toHaveAttribute("href", "https://youtu.be/abc123");
+    await userEvent.click(screen.getByRole("button", { name: "Approve" }));
+    expect(onAction).toHaveBeenCalledWith("j1", "approve");
+  });
+  it("hides actions without permission and shows quota waits", () => {
+    render(
+      <MeContext.Provider value={me([])}>
+        <JobCard
+          job={{ ...job, status: "waiting_quota", waiting_api: "gemini:gemini-3.8-flash-tts", resume_at: "2099-01-01T00:00:00Z" }}
+          onAction={() => {}}
+        />
+      </MeContext.Provider>,
+    );
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.getByText(/gemini:gemini-3.8-flash-tts/)).toBeInTheDocument();
+  });
+  it("offers a preview only once a video exists", async () => {
+    const onOpen = vi.fn();
+    const { rerender } = render(
+      <MeContext.Provider value={me([])}>
+        <JobCard job={job} onAction={() => {}} onOpen={onOpen} />
+      </MeContext.Provider>,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Preview" }));
+    expect(onOpen).toHaveBeenCalledWith("j1");
+    rerender(
+      <MeContext.Provider value={me([])}>
+        <JobCard job={{ ...job, status: "scripted" }} onAction={() => {}} onOpen={onOpen} />
+      </MeContext.Provider>,
+    );
+    expect(screen.queryByRole("button", { name: "Preview" })).toBeNull();
+  });
+});

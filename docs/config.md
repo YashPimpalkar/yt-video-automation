@@ -1,0 +1,33 @@
+# Configuration
+
+Read by `backend/ytgen/core/config.py` (`Settings`) from env, then `.env.local`, `.env`, `backend/.env`
+(`YTGEN_ENV_FILES` overrides the list). Fields marked ✎ can also be changed by an admin on the dashboard Settings page
+(`PUT /api/settings`, stored in the `settings` table; DB values win over env).
+
+| Env var | Default | Meaning |
+|---|---|---|
+| `DATABASE_URL` | sqlite file | Postgres pooled URL (API, worker) |
+| `DATABASE_URL_UNPOOLED` | — | direct URL for Alembic |
+| `STORAGE_BUCKET`, `AWS_ENDPOINT_URL_S3` (+ AWS keys) | `videos` | Neon Object Storage; unset → local `WORK_DIR` |
+| `LLM_PROVIDERS` ✎ | `gemini:gemini-3.5-flash,groq:openai/gpt-oss-120b` | priority list `provider:model` |
+| `TTS_PROVIDERS` ✎ | `gemini:gemini-3.8-flash-tts:Kore,groq:canopylabs/orpheus-v1-english:troy,piper` | `provider:model:voice` |
+| `CAPTIONS_PROVIDERS` ✎ | `groq:whisper-large-v3-turbo,local:base` | word timestamps |
+| `FOOTAGE_PROVIDER` ✎ | `pexels` | `pexels` or `veo` (paid) |
+| `VEO_MODEL` | — | only for `veo` |
+| `UPLOAD_TARGETS` ✎ | `youtube,drive` | tried in order |
+| `FORMATS` ✎ | `short,long` | formats auto mode makes |
+| `PUBLISH_MODE` ✎ | `review` | `review` = private + approve; `auto` = public |
+| `REQUIRE_UPLOAD_REQUEST` ✎ | `false` | stop at `rendered` until someone clicks Upload |
+| `DRIVE_BACKUP` ✎ | `fallback` | `always` copies every video to Drive too |
+| `VIDEOS_PER_DAY` ✎ | `2` | auto mode cap |
+| `NICHE` ✎ | empty | when set, auto mode tops up topics with LLM suggestions |
+| `LANGUAGE` ✎ | `en` | script + voice language |
+| `SYNTHETIC_MEDIA` ✎ | `false` | YouTube "altered or synthetic" flag |
+| `MUSIC_VOLUME` ✎ | `0.12` | background music from `backend/assets/music/` |
+| `DOWNLOAD_CONCURRENCY` | `4` | parallel Pexels downloads |
+| `TICK_BUDGET_MINUTES` | `300` | stop starting jobs after this in one tick |
+| `NEON_AUTH_BASE_URL`, `NEON_AUTH_JWKS_URL` | — | JWT verification |
+| `ADMIN_EMAIL` | — | this email is always admin |
+| `CORS_ORIGINS` | `http://localhost:5173` | comma list |
+| `DISPATCH_MODE` | `none` | `github` (Vercel), `local` (compose), `none` |
+| `GITHUB_REPO`, `GITHUB_DISPATCH_TOKEN`, `GITHUB_WORKFLOW` | —, —, `pipeline.yml` | workflow_dispatch target |

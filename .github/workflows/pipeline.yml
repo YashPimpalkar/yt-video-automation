@@ -1,0 +1,57 @@
+name: Pipeline
+# One tick: migrate, check services, resume due jobs, start new ones (docs/github-actions.md).
+# Started by the dashboard / the Neon `ops` function (workflow_dispatch) and by a backup schedule.
+on:
+  workflow_dispatch:
+    inputs:
+      reason:
+        description: Why this run was started
+        required: false
+        default: manual
+  schedule:
+    - cron: "37 */6 * * *"
+
+permissions:
+  contents: read
+  packages: read
+
+concurrency:
+  group: pipeline
+  cancel-in-progress: false
+
+jobs:
+  tick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      DATABASE_URL_UNPOOLED: ${{ secrets.DATABASE_URL_UNPOOLED }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+      AWS_ENDPOINT_URL_S3: ${{ secrets.AWS_ENDPOINT_URL_S3 }}
+      AWS_REGION: ${{ secrets.AWS_REGION }}
+      STORAGE_BUCKET: ${{ vars.STORAGE_BUCKET || 'videos' }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+      PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+      YT_CLIENT_SECRET_JSON: ${{ secrets.YT_CLIENT_SECRET_JSON }}
+      YT_TOKEN_JSON: ${{ secrets.YT_TOKEN_JSON }}
+      TICK_BUDGET_MINUTES: "300"
+    steps:
+      - run: echo "Reason ${{ inputs.reason || 'schedule' }}"
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Pull image
+        run: |
+          echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}:latest" >> "$GITHUB_ENV"
+          docker pull "ghcr.io/${GITHUB_REPOSITORY,,}:latest"
+      - name: Run
+        run: |
+          vars=(DATABASE_URL DATABASE_URL_UNPOOLED AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_ENDPOINT_URL_S3 AWS_REGION
+                STORAGE_BUCKET GEMINI_API_KEY GROQ_API_KEY PEXELS_API_KEY YT_CLIENT_SECRET_JSON YT_TOKEN_JSON TICK_BUDGET_MINUTES)
+          args=(); for v in "${vars[@]}"; do args+=(-e "$v"); done
+          docker run --rm "${args[@]}" "$IMAGE" migrate
+          docker run --rm "${args[@]}" "$IMAGE" tick

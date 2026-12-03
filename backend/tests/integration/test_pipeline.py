@@ -1,0 +1,228 @@
+from __future__ import annotations
+
+from datetime import timedelta
+from pathlib import Path
+from typing import Any
+
+import pytest
+from sqlalchemy.orm import Session, sessionmaker
+
+from tests.conftest import NOW
+from tests.integration.fakes import (
+    Calls,
+    FakeCaptions,
+    FakeFootage,
+    FakeLLM,
+    FakeMedia,
+    FakeTTS,
+    FakeUploader,
+    MemoryStorage,
+)
+from ytgen.core.config import Settings
+from ytgen.core.errors import UploadFailed
+from ytgen.core.models import JobStatus, Stage
+from ytgen.db.repositories import jobs as jobs_repo
+from ytgen.db.repositories import quota as quota_repo
+from ytgen.services.pipeline import Context, Providers, run_job
+
+
+class Clock:
+    def __init__(self) -> None:
+        self.now = NOW
+
+    def __call__(self) -> Any:
+        return self.now
+
+
+def make_ctx(
+    settings: Settings,
+    sf: sessionmaker[Session],
+    tmp_path: Path,
+    calls: Calls,
+    *,
+    tts: dict[str, FakeTTS] | None = None,
+    youtube: FakeUploader | None = None,
+    drive: FakeUploader | None = None,
+    clock: Clock | None = None,
+) -> Context:
+    tts = tts or {"gemini": FakeTTS("gemini", calls), "groq": FakeTTS("groq", calls)}
+    uploaders = {}
+    if youtube is not None:
+        uploaders["youtube"] = youtube
+    if drive is not None:
+        uploaders["drive"] = drive
+    providers = Providers(
+        llm={"gemini": FakeLLM("gemini", calls), "groq": FakeLLM("groq", calls)},
+        tts=tts,
+        captions={"groq": FakeCaptions(calls)},
+        footage=FakeFootage(calls),
+        uploaders=uploaders,
+    )
+    return Context(
+        settings=settings,
+        sessions=sf,
+        storage=MemoryStorage(tmp_path / "store"),
+        providers=providers,
+        media=FakeMedia(),
+        clock=clock or Clock(),
+    )
+
+
+def new_job(sf: sessionmaker[Session], fmt: str = "short") -> str:
+    with sf() as s:
+        job = jobs_repo.create(s, topic="Moon facts", fmt=fmt, created_by="u1", status=JobStatus.QUEUED)
+        s.commit()
+        return job.id
+
+
+def get(sf: sessionmaker[Session], job_id: str) -> Any:
+    with sf() as s:
+        return jobs_repo.get(s, job_id)
+
+
+def test_full_run_review_mode_uploads_private(
+    settings: Settings, session_factory: sessionmaker[Session], tmp_path: Path
+) -> None:
+    calls = Calls()
+    ctx = make_ctx(
+        settings,
+        session_factory,
+        tmp_path,
+        calls,
+        youtube=FakeUploader("youtube", calls),
+        drive=FakeUploader("drive", calls),
+    )
+    job_id = new_job(session_factory)
+    run_job(job_id, ctx)
+    job = get(session_factory, job_id)
+    assert job.status == JobStatus.AWAITING_APPROVAL
+    assert job.stage == Stage.DONE
+    assert job.youtube_id == "youtube-id"
+    assert ("upload", "youtube:private") in calls.log
+    assert not any(c == ("upload", "drive:private") for c in calls.log)
+    assert job.pinned["llm"]["provider"] == "gemini"
+    assert job.pinned["tts"]["provider"] == "gemini"
+    assert ctx.storage.exists(f"jobs/{job_id}/final.mp4")
+
+
+def test_tts_quota_pauses_and_resumes_on_same_model(
+    settings: Settings, session_factory: sessionmaker[Session], tmp_path: Path
+) -> None:
+    calls = Calls()
+    clock = Clock()
+    gemini = FakeTTS("gemini", calls, fail_on_call=2)
+    ctx = make_ctx(
+        settings,
+        session_factory,
+        tmp_path,
+        calls,
+        tts={"gemini": gemini, "groq": FakeTTS("groq", calls)},
+        youtube=FakeUploader("youtube", calls),
+        clock=clock,
+    )
+    job_id = new_job(session_factory)
+
+    run_job(job_id, ctx)
+    job = get(session_factory, job_id)
+    assert job.status == JobStatus.WAITING_QUOTA
+    assert job.stage == Stage.VOICE
+    assert job.waiting_api == "gemini"
+    assert job.resume_at is not None
+    with session_factory() as s:
+        assert quota_repo.blocked_keys(s, clock.now) == {"gemini:gemini-3.8-flash-tts"}
+
+    # A new video started while Gemini is blocked pins Groq for all its scenes.
+    other = new_job(session_factory)
+    run_job(other, ctx)
+    assert get(session_factory, other).pinned["tts"]["provider"] == "groq"
+
+    # After the reset the first job resumes on Gemini and only voices the missing scenes.
+    clock.now = job.resume_at + timedelta(seconds=1)
+    before = sum(1 for c in calls.log if c == ("tts", "gemini"))
+    run_job(job_id, ctx)
+    job = get(session_factory, job_id)
+    assert job.status == JobStatus.AWAITING_APPROVAL
+    assert job.pinned["tts"]["provider"] == "gemini"
+    assert sum(1 for c in calls.log if c == ("tts", "gemini")) - before == 2  # scene 1 was kept
+
+
+def test_youtube_quota_copies_to_drive_and_waits(
+    settings: Settings, session_factory: sessionmaker[Session], tmp_path: Path
+) -> None:
+    from ytgen.core.errors import QuotaExhausted
+
+    calls = Calls()
+    yt = FakeUploader("youtube", calls, error=QuotaExhausted("youtube", retry_after=None))
+    ctx = make_ctx(settings, session_factory, tmp_path, calls, youtube=yt, drive=FakeUploader("drive", calls))
+    job_id = new_job(session_factory)
+    run_job(job_id, ctx)
+    job = get(session_factory, job_id)
+    assert job.status == JobStatus.WAITING_QUOTA
+    assert job.stage == Stage.UPLOAD
+    assert job.drive_url == "https://drive/x"
+
+
+def test_youtube_error_falls_back_to_drive(
+    settings: Settings, session_factory: sessionmaker[Session], tmp_path: Path
+) -> None:
+    calls = Calls()
+    yt = FakeUploader("youtube", calls, error=UploadFailed("youtube", "invalid_grant"))
+    ctx = make_ctx(settings, session_factory, tmp_path, calls, youtube=yt, drive=FakeUploader("drive", calls))
+    job_id = new_job(session_factory)
+    run_job(job_id, ctx)
+    job = get(session_factory, job_id)
+    assert job.status == JobStatus.UPLOAD_FAILED
+    assert job.drive_url == "https://drive/x"
+    assert "invalid_grant" in (job.error or "")
+
+
+def test_no_youtube_configured_ends_in_drive(
+    settings: Settings, session_factory: sessionmaker[Session], tmp_path: Path
+) -> None:
+    calls = Calls()
+    ctx = make_ctx(settings, session_factory, tmp_path, calls, drive=FakeUploader("drive", calls))
+    job_id = new_job(session_factory)
+    run_job(job_id, ctx)
+    assert get(session_factory, job_id).status == JobStatus.IN_DRIVE
+
+
+def test_review_mode_stops_after_render_until_upload_requested(
+    session_factory: sessionmaker[Session], tmp_path: Path, settings: Settings
+) -> None:
+    settings = settings.model_copy(update={"require_upload_request": True})
+    calls = Calls()
+    ctx = make_ctx(settings, session_factory, tmp_path, calls, youtube=FakeUploader("youtube", calls))
+    job_id = new_job(session_factory)
+    run_job(job_id, ctx)
+    assert get(session_factory, job_id).status == JobStatus.RENDERED
+    with session_factory() as s:
+        jobs_repo.set_status(s, job_id, JobStatus.UPLOAD_QUEUED)
+        s.commit()
+    run_job(job_id, ctx)
+    assert get(session_factory, job_id).status == JobStatus.AWAITING_APPROVAL
+
+
+@pytest.mark.parametrize("fmt", ["short", "long"])
+def test_both_formats_render(
+    fmt: str, settings: Settings, session_factory: sessionmaker[Session], tmp_path: Path
+) -> None:
+    calls = Calls()
+    ctx = make_ctx(settings, session_factory, tmp_path, calls, youtube=FakeUploader("youtube", calls))
+    job_id = new_job(session_factory, fmt)
+    run_job(job_id, ctx)
+    assert get(session_factory, job_id).status == JobStatus.AWAITING_APPROVAL
+
+
+def test_script_stage_falls_back_when_first_llm_is_down(
+    settings: Settings, session_factory: sessionmaker[Session], tmp_path: Path
+) -> None:
+    from tests.integration.test_api import DownLLM
+
+    calls = Calls()
+    ctx = make_ctx(settings, session_factory, tmp_path, calls, youtube=FakeUploader("youtube", calls))
+    ctx.providers.llm = {"gemini": DownLLM(), "groq": FakeLLM("groq", calls)}
+    job_id = new_job(session_factory)
+    run_job(job_id, ctx)
+    job = get(session_factory, job_id)
+    assert job.status == JobStatus.AWAITING_APPROVAL
+    assert job.pinned["llm"]["provider"] == "groq"

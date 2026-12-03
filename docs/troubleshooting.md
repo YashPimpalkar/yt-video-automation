@@ -1,0 +1,14 @@
+# Troubleshooting
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| `could not translate host name ... neon.tech` locally | ISP DNS refuses new Neon hosts | run via `docker compose` (public DNS set) |
+| Port 8000 in use | another service | API maps to 8010 |
+| `POST /api/scripts` → 502 "high demand" | every LLM in the list is down | retry later or add another provider |
+| 429 "quota used up" | free daily limit | waits for reset; see [quota-resume.md](quota-resume.md) |
+| Job stuck `waiting_quota` | pinned model blocked | check `quota_blocks`; it resumes on the next tick after `resume_at` |
+| Groq Orpheus 400 "terms" | model terms not accepted | accept in Groq console |
+| AI Gateway 403 | no prepaid Neon credits | keep direct Gemini/Groq |
+| Uploads stay private | Google API audit not done | review mode + approve, or request the audit |
+| Ops function "Invalid Realtime secret" | secret not in function env | `REALTIME_SECRET` in `neon.ts`, redeploy |
+| `alembic` can't find `script_location` | wrong working dir | image sets `YTGEN_HOME=/app` |

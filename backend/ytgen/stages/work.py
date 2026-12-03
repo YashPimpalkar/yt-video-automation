@@ -1,0 +1,234 @@
+"""Stage implementations. Each takes the job and returns None (advance) or a final status; `Halt` stops the
+pipeline without advancing. Every per-scene result is stored and committed as soon as it exists."""
+
+from __future__ import annotations
+
+import hashlib
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from sqlalchemy.orm import Session
+
+from ytgen.core.config import BACKEND_DIR, Settings
+from ytgen.core.errors import QuotaExhausted, UploadFailed
+from ytgen.core.models import FORMAT_SPECS, JobStatus, Pin, Script, Word
+from ytgen.db.repositories import quota as quota_repo
+from ytgen.db.tables import Job
+from ytgen.media.ass import build_ass
+from ytgen.media.ffmpeg import SceneInput
+from ytgen.media.runner import SCENE_PAD
+from ytgen.prompts import script_prompt
+from ytgen.services.context import Context
+from ytgen.services.pinning import choose, first_success
+from ytgen.services.quota import next_reset
+from ytgen.stages.upload import plan_upload
+
+
+class Halt(Exception):
+    """Control flow: stop the pipeline with a status, without advancing the stage."""
+
+    def __init__(self, status: JobStatus, error: str | None = None) -> None:
+        super().__init__(status)
+        self.status = status
+        self.error = error
+
+
+@dataclass
+class Run:
+    """One stage invocation."""
+
+    job: Job
+    ctx: Context
+    settings: Settings
+    session: Session
+    workdir: Path
+
+    def key(self, name: str) -> str:
+        return f"jobs/{self.job.id}/{name}"
+
+    def local(self, name: str) -> Path:
+        """Path of a stored work file, downloaded from storage when this machine doesn't have it."""
+        path = self.workdir / name
+        if not path.exists() and not self.ctx.storage.get(self.key(name), path):
+            raise FileNotFoundError(f"missing work file {name}")
+        return path
+
+    def save(self, name: str, path: Path) -> str:
+        self.ctx.storage.put(self.key(name), path)
+        return self.key(name)
+
+    def pin(self, role: str, refs: list[Any]) -> Pin:
+        pinned = dict(self.job.pinned or {})
+        blocked = quota_repo.blocked_keys(self.session, self.ctx.clock())
+        pin = choose(role, refs, pinned, blocked, lambda name: self.ctx.providers.configured(role, name))
+        if pinned != self.job.pinned:
+            self.job.pinned = pinned
+            self.session.commit()
+        return pin
+
+    def artifacts(self, section: str) -> dict[str, Any]:
+        return dict((self.job.artifacts or {}).get(section, {}))
+
+    def record(self, section: str, key: str, value: Any) -> None:
+        arts = dict(self.job.artifacts or {})
+        arts[section] = dict(arts.get(section, {})) | {key: value}
+        self.job.artifacts = arts
+        self.session.commit()
+
+    @property
+    def script(self) -> Script:
+        return Script.model_validate(self.job.script)
+
+
+def stage_script(r: Run) -> None:
+    if r.job.script:
+        return
+    prompt = script_prompt(r.job.topic, r.job.format, r.settings.language)
+    pinned = dict(r.job.pinned or {})
+    blocked = quota_repo.blocked_keys(r.session, r.ctx.clock())
+    try:
+        script, hits = first_success(
+            "llm",
+            r.settings.llm_refs,
+            pinned,
+            blocked,
+            lambda n: r.ctx.providers.configured("llm", n),
+            lambda pin: r.ctx.providers.get("llm", pin).generate_json(prompt, Script),
+        )
+    finally:
+        r.job.pinned = pinned
+    for key, err in hits:
+        quota_repo.block(r.session, key, next_reset(err.api, r.ctx.clock(), err.retry_after))
+    r.job.script = script.model_dump()
+    r.session.commit()
+
+
+def stage_voice(r: Run) -> None:
+    pin = r.pin("tts", r.settings.tts_refs)
+    tts = r.ctx.providers.get("tts", pin)
+    done = r.artifacts("voice")
+    # Sequential on purpose: free TTS tiers allow few requests per minute, and a quota stop must not leave
+    # scenes half-finished in parallel.
+    for i, scene in enumerate(r.script.scenes):
+        if str(i) in done:
+            continue
+        path = r.workdir / f"voice_{i}.wav"
+        duration = tts.synthesize(scene.narration, path)
+        r.record("voice", str(i), {"key": r.save(f"voice_{i}.wav", path), "duration": duration})
+    parts = [r.local(f"voice_{i}.wav") for i in range(len(r.script.scenes))]
+    narration = r.workdir / "narration.wav"
+    r.ctx.media.concat_audio(parts, narration)
+    r.record("files", "narration", r.save("narration.wav", narration))
+
+
+def stage_footage(r: Run) -> None:
+    spec = FORMAT_SPECS[r.job.format]
+    voice, done = r.artifacts("voice"), r.artifacts("footage")
+    used = {str(v["id"]) for v in done.values()}
+    todo: list[tuple[int, Any]] = []
+    for i, scene in enumerate(r.script.scenes):  # pick sequentially so clips stay unique
+        if str(i) in done:
+            continue
+        need = float(voice[str(i)]["duration"]) + SCENE_PAD
+        choice = r.ctx.providers.footage.find_clip(scene.search_query, spec.orientation, need, used)
+        used.add(choice.id)
+        todo.append((i, choice))
+
+    def fetch(item: tuple[int, Any]) -> tuple[int, Any, Path]:
+        i, choice = item
+        path = r.workdir / f"clip_{i}.mp4"
+        r.ctx.providers.footage.download(choice, path)
+        return i, choice, path
+
+    with ThreadPoolExecutor(max_workers=r.settings.download_concurrency) as pool:
+        for i, choice, path in pool.map(fetch, todo):
+            r.record("footage", str(i), {"id": choice.id, "key": r.save(f"clip_{i}.mp4", path)})
+
+
+def stage_captions(r: Run) -> None:
+    pin = r.pin("captions", r.settings.captions_refs)
+    words: list[Word] = r.ctx.providers.get("captions", pin).transcribe(r.local("narration.wav"))
+    spec = FORMAT_SPECS[r.job.format]
+    subs = r.workdir / "subs.ass"
+    subs.write_text(build_ass(words, spec.width, spec.height, spec.caption_words), encoding="utf-8")
+    r.record("files", "subs", r.save("subs.ass", subs))
+
+
+def _music(job_id: str) -> Path | None:
+    tracks = sorted(
+        p for p in (BACKEND_DIR / "assets/music").glob("*") if p.suffix in {".mp3", ".m4a", ".wav"}
+    )
+    if not tracks:
+        return None
+    return tracks[int(hashlib.sha1(job_id.encode(), usedforsecurity=False).hexdigest(), 16) % len(tracks)]
+
+
+def stage_render(r: Run) -> None:
+    spec, voice = FORMAT_SPECS[r.job.format], r.artifacts("voice")
+    scenes = [
+        SceneInput(r.local(f"clip_{i}.mp4"), float(voice[str(i)]["duration"]) + SCENE_PAD)
+        for i in range(len(r.script.scenes))
+    ]
+    subs = r.local("subs.ass") if "subs" in r.artifacts("files") else None
+    out = r.workdir / "final.mp4"
+    r.ctx.media.render(
+        scenes=scenes,
+        narration=r.local("narration.wav"),
+        subtitles=subs,
+        music=_music(r.job.id),
+        out=out,
+        width=spec.width,
+        height=spec.height,
+        music_volume=r.settings.music_volume,
+    )
+    r.record("files", "video", r.save("final.mp4", out))
+
+
+def stage_thumbnail(r: Run) -> None:
+    out = r.workdir / "thumb.jpg"
+    r.ctx.media.thumbnail(r.local("final.mp4"), r.script.title, out)
+    r.record("files", "thumbnail", r.save("thumb.jpg", out))
+
+
+def _drive_copy(r: Run, video: Path, thumb: Path | None) -> bool:
+    uploader = r.ctx.providers.uploaders.get("drive")
+    if uploader is None or r.job.drive_url:
+        return bool(r.job.drive_url)
+    try:
+        r.job.drive_url = uploader.upload(video, thumb, r.script, "private", None).url
+    except (UploadFailed, QuotaExhausted) as e:
+        r.job.error = f"{r.job.error or ''} {e}".strip()
+        return False
+    r.session.commit()
+    return True
+
+
+def stage_upload(r: Run) -> JobStatus:
+    if r.settings.require_upload_request and not r.artifacts("flags").get("upload_requested"):
+        raise Halt(JobStatus.RENDERED)
+    ups = r.ctx.providers.uploaders
+    plan = plan_upload("youtube" in ups, "drive" in ups, r.settings.publish_mode, r.settings.drive_backup)
+    video = r.local("final.mp4")
+    thumb = r.local("thumb.jpg") if "thumbnail" in r.artifacts("files") else None
+    if plan.youtube_privacy is None:
+        if plan.drive_copy and _drive_copy(r, video, thumb):
+            return JobStatus.IN_DRIVE
+        raise Halt(
+            JobStatus.UPLOAD_FAILED if plan.drive_copy else JobStatus.RENDERED,
+            None if plan.drive_copy else "no upload target configured",
+        )
+    try:
+        result = ups["youtube"].upload(video, thumb, r.script, plan.youtube_privacy, None)
+    except QuotaExhausted:
+        _drive_copy(r, video, thumb)  # keep a safe copy while waiting for the quota reset
+        raise
+    except UploadFailed as e:
+        r.job.error = str(e)
+        _drive_copy(r, video, thumb)
+        raise Halt(JobStatus.UPLOAD_FAILED, str(e)) from e
+    r.job.youtube_id = result.ref
+    if plan.drive_copy:
+        _drive_copy(r, video, thumb)
+    return JobStatus.AWAITING_APPROVAL if plan.youtube_privacy == "private" else JobStatus.PUBLISHED

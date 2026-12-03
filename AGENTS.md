@@ -1,0 +1,95 @@
+# Working in this repo
+
+**Read this before editing. Every change, by any agent or person, updates this file in the same change:**
+add a dated entry to the [Change log](#change-log) (what, why, files, docs touched), fix any line here the change made
+wrong, and update the matching `docs/*.md` file. README.md has the quick start; `docs/` has the reference.
+
+yt-video-automation makes YouTube videos with no paid services: topic suggestions → script → voice → stock footage →
+captions → render → YouTube upload (Google Drive as fallback). It pauses when a free quota runs out and resumes by
+itself. A dashboard with login and per-user permissions controls it.
+
+## Rules
+
+1. **Tests first.** For every feature or fix: write or update the test that describes the behaviour, run it and see it
+   fail, then write the code until it passes. No code change is finished with a red or skipped test. Bug fixes start
+   with a test that reproduces the bug.
+2. **One job per module.** `providers/` talk to exactly one external API each; `stages/` use providers through the
+   registry plus `media/`; `services/` orchestrate; `app/` (FastAPI) only does auth, DB and dispatch, plus the LLM
+   provider for synchronous script/topic generation. `app/` never imports `stages/`, `media/` or heavy deps.
+3. **Swappable providers.** A new provider is one file with `@register(role, name)` plus a docs/modules.md entry. No
+   `if provider == ...` anywhere else.
+4. **One model per video.** A job pins provider + model (+ voice) per role on first use and never switches. Quota hit →
+   the job waits for that same model. See docs/quota-resume.md.
+5. **Secrets only in env.** `.env*` files are gitignored. Never put keys, tokens or passwords in code, docs, tests or
+   commits. Before pushing, scan for `AIza`, `AQ.`, `gsk_`, `ghp_`, private keys.
+6. **Low complexity.** Every stage is O(scenes); use dict/set lookups and indexed queries; no nested scans; one-pass
+   FFmpeg render; bounded concurrency for network calls. Ruff complexity (C901) ≤ 10 per function.
+7. **Quality gates** (CI runs all of them): backend `ruff check`, `ruff format --check`, `mypy`, `pytest`;
+   frontend `lint`, `typecheck`, `test`, `build`; Docker image builds.
+8. **Migrations are append-only** (Alembic, run with `DATABASE_URL_UNPOOLED`). Never edit a shipped migration.
+9. **UI is responsive** (mobile, tablet, desktop). Tailwind utility classes inline; no other CSS files.
+
+## Layout
+
+- `backend/` — Python 3.12. `ytgen/` pipeline package + CLI, `app/` FastAPI, `api/index.py` Vercel entry, `tests/`.
+- `frontend/` — Vite + React + TS + Tailwind v4 dashboard (Vercel).
+- `functions/` — Neon Functions (TypeScript): realtime query sealing and the hourly tick trigger.
+- `neon.ts` — Neon infrastructure as code (Postgres, Auth, Object Storage, Functions, AI Gateway, Realtime).
+- `.github/workflows/` — CI, Docker image, pipeline runs.
+- `docs/` — one file per feature (see index).
+
+## Commands
+
+```bash
+cd backend && .venv/bin/pytest                 # tests
+cd backend && .venv/bin/ruff check . && .venv/bin/mypy ytgen app
+cd backend && .venv/bin/ytgen check            # are all APIs reachable
+npm run build                                  # frontend + functions typecheck (repo root)
+neon deploy --env .env.local                   # apply neon.ts
+```
+
+## Docs index
+
+- [architecture.md](docs/architecture.md) — system, pipeline and job-state diagrams, layers, design decisions
+- [setup.md](docs/setup.md) — local run, keys, Google OAuth, hosting pointers
+- [config.md](docs/config.md) — every env var / dashboard setting
+- [modules.md](docs/modules.md) — provider registry and the list of swappable providers
+- [auth.md](docs/auth.md) — Neon Auth JWT, roles, permissions, seeding
+- [neon.md](docs/neon.md) — Neon services in `neon.ts`, ops function, live check
+- [database.md](docs/database.md) — tables, indexes, migrations, object storage
+- [api.md](docs/api.md) — routes, permissions, error codes
+- [topics.md](docs/topics.md) · [script.md](docs/script.md) · [voice.md](docs/voice.md) · [footage.md](docs/footage.md) ·
+  [captions.md](docs/captions.md) · [render.md](docs/render.md) — pipeline stages
+- [upload-youtube.md](docs/upload-youtube.md) · [drive-fallback.md](docs/drive-fallback.md) — publishing
+- [quota-resume.md](docs/quota-resume.md) — model pinning, fallback, quota blocks, resume
+- [dashboard.md](docs/dashboard.md) — frontend structure, local run with the Neon dev proxy, Vercel
+- [github-actions.md](docs/github-actions.md) — CI, image, pipeline workflows and their secrets
+- [skills.md](docs/skills.md) — project Claude skills in `.claude/skills/`
+- [troubleshooting.md](docs/troubleshooting.md) — known failures and fixes
+
+## Change log
+
+- **2026-12-03** — Project created. Neon project linked (`withered-paper-45569284`, branch `production`) and deployed
+  with Postgres, Auth, Object Storage, Functions, AI Gateway, Realtime; env pulled to `.env.local` (gitignored).
+  AI Gateway needs prepaid Neon credits (not free), so LLM calls go direct to Gemini/Groq and the gateway is an
+  optional provider. Rule 1 (tests first) added at the user's request. Files: `AGENTS.md`, `package.json`,
+  `neon.ts`, `.gitignore`, `backend/pyproject.toml`.
+- **2026-12-03** — Backend pipeline, API and Neon wiring. FastAPI (`backend/app`) verifies Neon Auth JWTs and checks
+  per-route permissions from `app_users`; pipeline package `backend/ytgen` (providers, stages, services, media, CLI);
+  Alembic `0001_initial_schema` applied; ops function (`functions/ops`) seals realtime queries and runs the hourly
+  tick; `backend/scripts/e2e_live.py` checks every Neon service live. Docs: all of `docs/` above.
+- **2026-12-03** — LLM fallback before pinning: when the first model for a role fails before producing anything
+  (5xx after retries, or quota), the next model is tried and the working one is pinned (`services/pinning.py::
+  first_success`, used by `stage_script`, `app/llm.py::call_llm` for `/api/scripts` and `/api/topics/suggest`).
+  Provider errors now return 502 JSON, `NotConfigured` 503 (`app/main.py`). Why: Gemini 503 "high demand" made
+  script generation return 500. Tests first: `test_pinning.py`, `test_api.py`, `test_pipeline.py`. Docs:
+  `script.md`, `quota-resume.md`, `api.md`.
+- **2026-12-03** — Dashboard (`frontend/`): Neon Auth sign-in, JWT cache, permission-filtered nav and pages
+  (Overview, Topics, Scripts editor, Videos, Users, Settings), live job updates via Realtime, lazy-loaded pages,
+  responsive. Tests first (Vitest, 36 tests). Root TypeScript pinned to 5.9 (typescript-eslint supports < 6.1).
+  `docker compose --profile web up web` runs it with a Vite proxy to Neon (`NEON_DEV_PROXY`) because some ISP DNS
+  refuses `*.neon.tech`. Vercel configs (`backend/vercel.json`, `requirements.txt`, `.vercelignore`,
+  `frontend/vercel.json`) and workflows (`ci.yml`, `image.yml`, `pipeline.yml`). Docs: `dashboard.md`,
+  `github-actions.md`, `api.md`.
+- **2026-12-03** — Project Claude skills `yt-check`, `yt-topics`, `yt-run`, `yt-approve`; README, NOTICE (credits for
+  referenced GitHub projects), `backend/.env.example`. Docs: `skills.md`.

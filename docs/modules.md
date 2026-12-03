@@ -1,0 +1,24 @@
+# Modules (swappable providers)
+
+Every external service is one file under `backend/ytgen/providers/<role>/` registered with
+`@register(role, name, configured=...)` (`providers/registry.py`). Stages ask the registry for the job's pinned
+provider; nothing else names a provider. To add one: write the class implementing the role's Protocol
+(`providers/base.py`), decorate it, add it to the list below, add it to the role's env list.
+
+| Role | Name | File | Free? | Notes |
+|---|---|---|---|---|
+| llm | `gemini` | `llm/gemini.py` | yes | JSON schema output |
+| llm | `groq` | `llm/openai_compat.py` | yes | OpenAI-compatible; 8k tokens/min |
+| llm | `neon` | `llm/openai_compat.py` | needs Neon credits | Neon AI Gateway |
+| tts | `gemini` | `tts/gemini.py` | yes | PCM → WAV |
+| tts | `groq` | `tts/groq_orpheus.py` | yes | accept terms first; English |
+| tts | `piper` | `tts/piper.py` | yes, local | needs `piper` extra + voice model |
+| captions | `groq` | `captions/groq_whisper.py` | yes | word timestamps |
+| captions | `local` | `captions/local_whisper.py` | yes, local | faster-whisper (`local-whisper` extra) |
+| footage | `pexels` | `footage/pexels.py` | yes | best-fit clip per scene |
+| footage | `veo` | `footage/veo.py` | paid | untested, off |
+| upload | `youtube` | `upload/youtube.py` | yes | resumable upload |
+| upload | `drive` | `upload/drive.py` | yes | `drive.file` scope |
+
+Errors: providers raise `QuotaExhausted` (429/quota), `ProviderError` (other failures; `retryable` for 5xx/timeouts
+after `with_retries`), or `NotConfigured`. All HTTP goes through `providers/http.py`.

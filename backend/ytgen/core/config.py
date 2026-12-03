@@ -1,0 +1,126 @@
+"""Typed settings from env vars. Every new setting goes here and in .env.example, nowhere else."""
+
+from __future__ import annotations
+
+import os
+from functools import lru_cache
+from pathlib import Path
+from typing import Literal
+
+from pydantic import BaseModel, Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# Folder with alembic.ini and assets/ (set YTGEN_HOME when the package is installed elsewhere, e.g. Docker).
+BACKEND_DIR = Path(os.environ.get("YTGEN_HOME") or Path(__file__).resolve().parents[2])
+REPO_DIR = BACKEND_DIR.parent
+
+
+class ProviderRef(BaseModel):
+    """One entry of a provider priority list: `provider[:model[:voice]]`."""
+
+    provider: str
+    model: str = ""
+    voice: str | None = None
+
+
+def parse_provider_list(raw: str) -> list[ProviderRef]:
+    refs: list[ProviderRef] = []
+    for item in (part.strip() for part in raw.split(",")):
+        if not item:
+            continue
+        provider, _, rest = item.partition(":")
+        # Model ids may contain "/" but not ":"; the optional third part is the voice.
+        model, _, voice = rest.partition(":")
+        refs.append(ProviderRef(provider=provider, model=model, voice=voice or None))
+    return refs
+
+
+def _split(raw: str) -> list[str]:
+    return [p.strip() for p in raw.split(",") if p.strip()]
+
+
+def _env_files() -> tuple[str, ...]:
+    raw = os.environ.get("YTGEN_ENV_FILES")
+    if raw is not None:
+        return tuple(p for p in raw.split(",") if p)
+    return (str(REPO_DIR / ".env.local"), str(REPO_DIR / ".env"), str(BACKEND_DIR / ".env"))
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(extra="ignore", env_file_encoding="utf-8")
+
+    # Storage
+    database_url: str = "sqlite:///./ytgen.db"
+    database_url_unpooled: str | None = None
+    storage_bucket: str = "videos"
+    aws_endpoint_url_s3: str | None = None
+    work_dir: Path = Path("work")
+
+    # Provider keys (all free tiers)
+    gemini_api_key: str | None = None
+    groq_api_key: str | None = None
+    pexels_api_key: str | None = None
+    yt_client_secret_json: str | None = None
+    yt_token_json: str | None = None
+
+    # Provider priority lists (first available wins, then pinned per video)
+    llm_providers: str = "gemini:gemini-3.5-flash,groq:openai/gpt-oss-120b"
+    tts_providers: str = "gemini:gemini-3.8-flash-tts:Kore,groq:canopylabs/orpheus-v1-english:troy,piper"
+    captions_providers: str = "groq:whisper-large-v3-turbo,local:base"
+    footage_provider: str = "pexels"
+    veo_model: str | None = None  # e.g. veo-3.1-generate-preview; paid, off by default
+    upload_targets: str = "youtube,drive"
+
+    # Behaviour
+    formats: str = "short,long"
+    publish_mode: Literal["review", "auto"] = "review"
+    require_upload_request: bool = False
+    drive_backup: Literal["fallback", "always"] = "fallback"
+    videos_per_day: int = Field(default=2, ge=0, le=20)
+    niche: str = ""
+    language: str = "en"
+    synthetic_media: bool = False
+    music_volume: float = 0.12
+    download_concurrency: int = Field(default=4, ge=1, le=16)
+    tick_budget_minutes: int = 300
+
+    # Auth + dashboard
+    neon_auth_base_url: str | None = None
+    neon_auth_jwks_url: str | None = None
+    admin_email: str | None = None
+    cors_origins: str = "http://localhost:5173"
+
+    # Dispatch of pipeline runs
+    dispatch_mode: Literal["github", "local", "none"] = "none"
+    github_repo: str | None = None
+    github_dispatch_token: str | None = None
+    github_workflow: str = "pipeline.yml"
+
+    @property
+    def llm_refs(self) -> list[ProviderRef]:
+        return parse_provider_list(self.llm_providers)
+
+    @property
+    def tts_refs(self) -> list[ProviderRef]:
+        return parse_provider_list(self.tts_providers)
+
+    @property
+    def captions_refs(self) -> list[ProviderRef]:
+        return parse_provider_list(self.captions_providers)
+
+    @property
+    def format_list(self) -> list[str]:
+        return _split(self.formats)
+
+    @property
+    def upload_target_list(self) -> list[str]:
+        return _split(self.upload_targets)
+
+    @property
+    def migrations_url(self) -> str:
+        return self.database_url_unpooled or self.database_url
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings(_env_file=_env_files())

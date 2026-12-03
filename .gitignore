@@ -1,0 +1,20 @@
+.env
+.env.*
+!.env.example
+secrets/
+output/
+work/
+node_modules/
+.venv/
+dist/
+__pycache__/
+*.pyc
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.neon/
+
+# Neon CLI link (org/project ids)
+.neon
+*.db
+frontend/dist/
