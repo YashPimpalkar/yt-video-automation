@@ -121,4 +121,7 @@ neon deploy --env .env.local                   # apply neon.ts
   the `[api]` extra. Moved them to core (`[api]` keeps uvicorn + alembic); `requirements.txt` mirrors core. The dashboard
   rewrite now points at `https://yt-video-automation-api.vercel.app`. Tests first: `test_vercel_deps.py`.
   Files: `backend/pyproject.toml`, `backend/requirements.txt`, `frontend/vercel.json`. Docs: `api.md`, `dashboard.md`.
+- **2026-12-03** — Backend on Vercel then answered 404 for every route: the catch-all rewrite in `backend/vercel.json`
+  (→ `/api/index`) reached FastAPI as that path. Removed the rewrite (the FastAPI preset routes by itself). Test
+  first: `test_vercel_deps.py::test_backend_vercel_json_does_not_rewrite_paths`. Docs: `api.md`.
 

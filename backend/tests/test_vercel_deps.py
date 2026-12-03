@@ -22,3 +22,11 @@ def test_requirements_txt_matches_core_dependencies() -> None:
     lines = (ROOT / "requirements.txt").read_text().splitlines()
     reqs = [ln for ln in lines if ln.strip() and not ln.startswith("#")]
     assert _names(reqs) == _names(core)
+
+
+def test_backend_vercel_json_does_not_rewrite_paths() -> None:
+    """The FastAPI preset routes by itself; a catch-all rewrite sent every request in as /api/index."""
+    import json
+
+    cfg = json.loads((ROOT / "vercel.json").read_text())
+    assert not cfg.get("rewrites")

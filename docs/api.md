@@ -29,8 +29,8 @@
 ## Vercel
 
 Project `yt-video-automation-api` (`https://yt-video-automation-api.vercel.app`), Root Directory `backend/`,
-framework preset FastAPI (it serves `app/main.py`; `api/index.py` + the `vercel.json` rewrite cover the plain Python
-preset). Vercel installs `pyproject.toml` `[project.dependencies]` only (not extras, not `requirements.txt`), so the
+framework preset FastAPI (it serves `app/main.py` and routes by itself, so `vercel.json` has no rewrites — a
+catch-all rewrite made every request arrive as `/api/index` → 404; `api/index.py` stays as an alternative entry). Vercel installs `pyproject.toml` `[project.dependencies]` only (not extras, not `requirements.txt`), so the
 API deps (FastAPI, PyJWT, boto3) live there; `requirements.txt` mirrors them (`tests/test_vercel_deps.py`).
 `.vercelignore` drops tests and pipeline files. Env vars (template: gitignored `backend/.env.vercel`):
 `DATABASE_URL`, `NEON_AUTH_BASE_URL`, `NEON_AUTH_JWKS_URL`, `ADMIN_EMAIL`, AWS/`STORAGE_BUCKET` (presigned video
