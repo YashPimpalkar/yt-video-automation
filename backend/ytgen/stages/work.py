@@ -142,8 +142,7 @@ def stage_footage(r: Run) -> None:
         path = r.workdir / f"clip_{i}.mp4"
         if choice is None:  # no on-topic stock clip: generated image as a slow-zoom clip
             image = r.workdir / f"image_{i}.jpg"
-            prompt = f"{r.script.scenes[i].search_query}, {r.job.topic}"
-            r.ctx.providers.image.generate(prompt, spec.orientation, image)
+            r.ctx.providers.image.generate(_image_prompt(r, i), spec.orientation, image)
             r.ctx.media.image_clip(image, path, need, spec.width, spec.height)
             return i, f"ai-{i}", path
         r.ctx.providers.footage.download(choice, path)
@@ -152,6 +151,18 @@ def stage_footage(r: Run) -> None:
     with ThreadPoolExecutor(max_workers=r.settings.download_concurrency) as pool:
         for i, clip_id, path in pool.map(fetch, todo):
             r.record("footage", str(i), {"id": clip_id, "key": r.save(f"clip_{i}.mp4", path)})
+
+
+def _image_prompt(r: Run, i: int) -> str:
+    """A detailed prompt in the context of the video title, so AI images match the whole video, not just the
+    scene's few search words."""
+    scene = r.script.scenes[i]
+    return (
+        f'A single still frame from a YouTube video titled "{r.script.title}" about {r.job.topic}. '
+        f'This scene shows {scene.search_query}. The narrator says: "{scene.narration}" '
+        "Show exactly that subject clearly in the centre of the frame, realistic and accurate to the facts, "
+        "documentary photography style, natural colours, rich detail, shallow depth of field."
+    )[:900]
 
 
 def _stock_clip(r: Run, query: str, orientation: str, need: float, used: set[str]) -> Any:

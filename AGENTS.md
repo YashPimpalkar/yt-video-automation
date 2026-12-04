@@ -246,3 +246,10 @@ neon deploy --env .env.local                   # apply neon.ts
   nothing due exit at once). The gitignored `backend/.env.github` holds the pipeline's 12 secrets for
   `gh secret set -f backend/.env.github`; `backend/.env.vercel` (import into the Vercel API project) already has
   `DISPATCH_MODE=github`, `GITHUB_REPO` and the dispatch token. Docs: `github-actions.md`.
+- **2026-12-04** — Off-topic footage, round 3 (user's octopus video: spa, fashion and clock clips under science
+  narration): a scene word alone ("skin", "background") matched unrelated clips. `best_clip(…, subject)` now also
+  requires a tag from the video topic; otherwise the scene gets an AI image. AI image prompts are now long and built
+  around the video title, topic and the scene's narration (`stages/work.py::_image_prompt`). Tests first:
+  `test_footage_common.py`, `test_pipeline.py`. Open issue: NVIDIA's image endpoint timed out in two live tries
+  today; an image failure still fails the footage stage (follow-up: fall back to the best stock clip). Docs:
+  `footage.md`.

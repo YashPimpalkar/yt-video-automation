@@ -24,3 +24,5 @@ follows the footage.
 
 **AI images.** When no stock clip matches a scene (or only "abstract background" does), the scene gets a generated
 image (`IMAGE_PROVIDER`, default NVIDIA FLUX.1-schnell) shown with a slow zoom for the scene length.
+Clips must also share a tag with the video topic (its subject); AI image prompts use the title, topic and the
+scene narration.

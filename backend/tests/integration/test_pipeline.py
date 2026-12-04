@@ -378,7 +378,10 @@ def test_scenes_without_a_matching_clip_get_an_ai_image(
     ids = {k: v["id"] for k, v in job.artifacts["footage"].items()}
     assert ids["0"] == "moon night-0" and ids["1"] == "ai-1" and ids["2"] == "ai-2"
     prompts = [p for role, p in calls.log if role == "image"]
-    assert len(prompts) == 2 and all("Moon facts" in p for p in prompts) and "moon surface" in prompts[0]
+    assert len(prompts) == 2 and "moon surface" in prompts[0]
+    # Long prompt built around the video title, with the topic and what the narrator says in that scene.
+    assert all("Three facts about the Moon" in p and "Moon facts" in p for p in prompts)
+    assert "It has moonquakes." in prompts[0] and len(prompts[0]) > 200
     assert ctx.storage.get(f"jobs/{job_id}/clip_1.mp4", tmp_path / "c1.mp4")
     assert (tmp_path / "c1.mp4").read_bytes() == b"clip-from-jpg"
 

@@ -76,3 +76,14 @@ def test_best_clip_skips_untagged_matches_when_keywords_given() -> None:
 
 def test_clip_keywords_ignore_small_words_and_plurals() -> None:
     assert clip_keywords("the moons of earth", "Why Earth") == {"moon", "earth"}
+
+
+def test_clip_must_show_the_video_subject_not_just_a_scene_word() -> None:
+    # "skin cells" for an octopus video matched a spa clip tagged "skin": a clip must share a topic word too.
+    spa = Candidate("1", "u1", 1080, 1920, 20, 1, tags="woman, skin, spa, bathrobe")
+    octo = Candidate("2", "u2", 1080, 1920, 20, 1, tags="octopus, skin, reef")
+    kw = clip_keywords("octopus skin cells")
+    subject = clip_keywords("Octopus")
+    assert best_clip([spa], "portrait", 5, set(), keywords=kw, subject=subject) is None
+    choice = best_clip([spa, octo], "portrait", 5, set(), keywords=kw, subject=subject)
+    assert choice is not None and choice.id == "2"

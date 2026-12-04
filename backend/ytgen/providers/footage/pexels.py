@@ -45,8 +45,9 @@ def pick_clip(
     min_seconds: float,
     exclude: set[str],
     keywords: set[str] | None = None,
+    subject: set[str] | None = None,
 ) -> ClipChoice | None:
-    return best_clip(candidates(videos), orientation, min_seconds, exclude, keywords)
+    return best_clip(candidates(videos), orientation, min_seconds, exclude, keywords, subject)
 
 
 @dataclass
@@ -70,7 +71,10 @@ class Pexels:
     ) -> ClipChoice:
         for q in query_variants(query, topic):
             keywords = None if q == FALLBACK_QUERY else clip_keywords(query, topic)
-            if choice := pick_clip(self._search(q, orientation), orientation, min_seconds, exclude, keywords):
+            subject = None if q == FALLBACK_QUERY else clip_keywords(topic)
+            if choice := pick_clip(
+                self._search(q, orientation), orientation, min_seconds, exclude, keywords, subject
+            ):
                 return choice.model_copy(update={"generic": keywords is None})
         raise ProviderError("pexels", f"no clip for '{query}'")
 

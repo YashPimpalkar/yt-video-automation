@@ -70,8 +70,9 @@ class Pixabay:
     ) -> ClipChoice:
         for q in query_variants(query, topic):
             keywords = None if q == FALLBACK_QUERY else clip_keywords(query, topic)
+            subject = None if q == FALLBACK_QUERY else clip_keywords(topic)
             found = candidates(self._search(q))
-            if choice := best_clip(found, orientation, min_seconds, exclude, keywords):
+            if choice := best_clip(found, orientation, min_seconds, exclude, keywords, subject):
                 return choice.model_copy(update={"generic": keywords is None})
         raise ProviderError("pixabay", f"no clip for '{query}'")
 

@@ -90,16 +90,20 @@ def best_clip(
     min_seconds: float,
     exclude: set[str],
     keywords: set[str] | None = None,
+    subject: set[str] | None = None,
 ) -> ClipChoice | None:
     """Best file in one pass: most tags matching `keywords` > long enough > orientation > under the size cap >
-    short side nearest 1080 px. With keywords, a clip matching none of them is never picked (off topic)."""
+    short side nearest 1080 px. With keywords, a clip matching none of them is never picked; with subject (the
+    video topic's words), a clip must also share one of those, so a scene word alone ("skin") can't pick a
+    spa clip."""
     best: tuple[tuple[int, bool, bool, bool, int], Candidate] | None = None
     for c in candidates:
         if c.id in exclude or not c.url or not c.width or not c.height:
             continue
-        relevance = len(keywords & clip_keywords(c.tags)) if keywords else 0
-        if keywords and not relevance:
-            continue
+        tags = clip_keywords(c.tags)
+        relevance = len(keywords & tags) if keywords else 0
+        if (keywords and not relevance) or (subject and not subject & tags):
+            continue  # off topic: shares no word with the scene, or doesn't show the video's subject
         score = (
             relevance,
             c.duration >= min_seconds,
