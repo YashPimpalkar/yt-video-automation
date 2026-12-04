@@ -22,3 +22,4 @@
 | Preview shows the length but stays black; ffprobe: `Invalid NAL unit size` | two runs of one job rendered `final.mp4` at once (fixed 2026-12-03: jobs are claimed atomically) | `ytgen retry <job>` from the render stage, or re-render and re-upload `final.mp4` |
 | Google sign-in: "Access blocked … has not completed the Google verification process" (403 access_denied) | OAuth consent screen is in Testing | Google Auth Platform → Audience → Publish app, then sign in again (Advanced → continue) |
 | Dashboard: drive "not configured" with a token that has the full `drive` scope | check looked only for `drive.file` (fixed 2026-12-04) | update; `ytgen check` |
+| Videos stay "Queued" after the PC restarted | local worker container was stopped | fixed: worker has `restart: unless-stopped`; or `docker compose --profile worker up -d worker` |

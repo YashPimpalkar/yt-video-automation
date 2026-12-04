@@ -40,6 +40,7 @@ services:
     <<: *backend
     entrypoint: ["sh", "-c", "while true; do ytgen tick; sleep 600; done"]
     profiles: ["worker"]
+    restart: unless-stopped  # comes back by itself after a reboot (docker starts on boot)
 
   cli:
     <<: *backend

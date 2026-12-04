@@ -21,3 +21,6 @@ Fine-grained token with **Actions: Read and write** on this repo only, stored as
 - Vercel API env (+ `DISPATCH_MODE=github`, `GITHUB_REPO=<owner>/yt-video-automation`);
 - Neon `ops` function env (`GITHUB_REPO`, `GITHUB_DISPATCH_TOKEN` in `.env.local`, then `neon deploy`), used by the
   hourly `hourly-tick` trigger (`neon.ts`).
+
+**Secrets in one step.** `gh secret set -f backend/.env.github` (gitignored file with the 12 pipeline secrets), then
+`gh variable set DRIVE_FOLDER_ID --body <folder id>`. The pipeline runs every 15 min and on each dashboard Render/Upload.

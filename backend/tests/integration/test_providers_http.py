@@ -104,7 +104,14 @@ def test_nvidia_429_is_quota() -> None:
 
 
 @respx.mock
-def test_gemini_tts_writes_wav_from_pcm(tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    "mime",
+    [
+        "audio/L16;codec=pcm;rate=24000",
+        "audio/L16;codec=pcm;rate=24000; channels=1",  # newer TTS models add params after the rate
+    ],
+)
+def test_gemini_tts_writes_wav_from_pcm(tmp_path: Path, mime: str) -> None:
     pcm = b"\x00\x00" * 24000  # one second of silence
     respx.post(f"{GEMINI}/gemini-3.8-flash-tts:generateContent").mock(
         return_value=httpx.Response(
@@ -116,7 +123,7 @@ def test_gemini_tts_writes_wav_from_pcm(tmp_path: Path) -> None:
                             "parts": [
                                 {
                                     "inlineData": {
-                                        "mimeType": "audio/L16;codec=pcm;rate=24000",
+                                        "mimeType": mime,
                                         "data": base64.b64encode(pcm).decode(),
                                     }
                                 }

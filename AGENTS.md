@@ -237,3 +237,12 @@ neon deploy --env .env.local                   # apply neon.ts
   (`REVOICE_AFTER`) now drops the job's partial voice and TTS pin and re-queues it, so the next free voice model voices
   every scene (rule 4 updated). Short waits still wait on the same model. Data fix: 2 waiting jobs re-queued. Tests
   first: `test_pipeline.py` (long quota re-voices, short quota waits). Docs: `quota-resume.md`, `voice.md`.
+- **2026-12-04** — Queue stalled twice: (1) after a PC reboot the local worker stayed stopped — `docker-compose.yml`
+  worker now has `restart: unless-stopped`; (2) `gemini-3.1-flash-tts-preview` answers `audio/L16;codec=pcm;rate=24000;
+  channels=1`, and the rate parse crashed (`int('24000; channels=1')`) on every voice call. `tts/gemini.py` now reads
+  the rate with a regex. Test first: `test_providers_http.py::test_gemini_tts_writes_wav_from_pcm` (both mime forms).
+  Docs: `troubleshooting.md`.
+- **2026-12-04** — Run in the cloud, not on the PC: `pipeline.yml` cron now every 15 min (was every 6 h; runs with
+  nothing due exit at once). The gitignored `backend/.env.github` holds the pipeline's 12 secrets for
+  `gh secret set -f backend/.env.github`; `backend/.env.vercel` (import into the Vercel API project) already has
+  `DISPATCH_MODE=github`, `GITHUB_REPO` and the dispatch token. Docs: `github-actions.md`.

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import base64
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -44,7 +45,8 @@ class GeminiTTS:
             if "wav" in mime:
                 out.write_bytes(data)
                 return wav_duration(out)
-            rate = int(mime.rsplit("rate=", 1)[1]) if "rate=" in mime else 24000
+            found = re.search(r"rate=(\d+)", mime)  # e.g. "audio/L16;codec=pcm;rate=24000; channels=1"
+            rate = int(found.group(1)) if found else 24000
             return pcm_to_wav(data, out, rate)
 
         return with_retries(call)

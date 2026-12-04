@@ -9,7 +9,7 @@ on:
         required: false
         default: manual
   schedule:
-    - cron: "37 */6 * * *"
+    - cron: "*/15 * * * *"  # runs exit at once when nothing is due
 
 permissions:
   contents: read
