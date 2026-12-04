@@ -38,7 +38,7 @@ services:
 
   worker:
     <<: *backend
-    entrypoint: ["sh", "-c", "while true; do ytgen tick; sleep 600; done"]
+    entrypoint: ["sh", "-c", "while true; do ytgen tick; sleep 60; done"]
     profiles: ["worker"]
     restart: unless-stopped  # comes back by itself after a reboot (docker starts on boot)
 

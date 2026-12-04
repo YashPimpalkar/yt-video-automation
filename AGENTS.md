@@ -253,3 +253,5 @@ neon deploy --env .env.local                   # apply neon.ts
   `test_footage_common.py`, `test_pipeline.py`. Open issue: NVIDIA's image endpoint timed out in two live tries
   today; an image failure still fails the footage stage (follow-up: fall back to the best stock clip). Docs:
   `footage.md`.
+- **2026-12-04** — Local worker now checks for work every 60 s (was 10 min): queued videos sat idle for up to 10
+  minutes with nothing running. File: `docker-compose.yml`.
