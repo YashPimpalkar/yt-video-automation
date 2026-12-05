@@ -21,3 +21,14 @@ Uploads run in their own thread during a tick, in parallel with renders, so neit
 
 **Long voice quotas re-voice.** If the pinned TTS model resets in more than 1 h, the job drops its partial voice and
 re-voices every scene with the next free model (one voice per video). Shorter waits pause on the same model.
+
+## Quotas panel (dashboard Overview)
+
+`GET /api/quotas` (`services/quotas.py::summary`) shows what the app knows; free APIs don't say how much is left:
+
+- **Blocked now**: `quota_blocks` rows whose reset time is still ahead, soonest first.
+- **YouTube**: uploads since midnight Pacific (YouTube's quota day) out of 6 (10,000 units ÷ 1,600 per upload).
+  Counted from jobs with a `youtube_id` updated today, so an Approve on an older upload can count it again.
+- **Storage**: bytes in the bucket (`Storage.usage_bytes`, lists every object), with a bar when `STORAGE_LIMIT_GB`
+  is set. Size "unknown" means listing the bucket failed. The dashboard refreshes this every 5 min.
+

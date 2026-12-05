@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { JobAction } from "../lib/status";
 import { api } from ".";
-import type { AppUser, Health, Job, Script, ScriptRequest, SettingsPatch, Topic, UserCreate, UserPatch } from "./types";
+import type { AppUser, Health, Job, Quotas, Script, ScriptRequest, SettingsPatch, Topic, UserCreate, UserPatch } from "./types";
 
 export const keys = {
   me: ["me"] as const,
@@ -10,6 +10,7 @@ export const keys = {
   users: ["users"] as const,
   settings: ["settings"] as const,
   status: ["status"] as const,
+  quotas: ["quotas"] as const,
 };
 
 export function useJobs(live: boolean) {
@@ -22,6 +23,14 @@ export function useJobs(live: boolean) {
 
 export function useStatus() {
   return useQuery({ queryKey: keys.status, queryFn: () => api.get<Health>("/api/status") });
+}
+
+export function useQuotas() {
+  return useQuery({
+    queryKey: keys.quotas,
+    queryFn: () => api.get<Quotas>("/api/quotas"),
+    refetchInterval: 5 * 60_000, // storage size lists the bucket: keep it infrequent
+  });
 }
 
 export function useTopics(status: string) {

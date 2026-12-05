@@ -10,6 +10,7 @@ column (`grid-cols-1`, i.e. `minmax(0,1fr)`, so long titles truncate instead of 
 | `src/auth/` | `authClient.ts` (Neon Auth), `tokenCache.ts` (JWT in memory, refreshed 30 s before expiry), `AuthGate` (session → `/api/me` → `MeContext`), `Can`, `RequirePerm` |
 | `src/realtime/LiveJobs.tsx` | subscribes to the sealed jobs query from the `ops` function; any change refetches `/api/jobs` (polling 10 s without Realtime, 60 s with) |
 | `src/lib/` | `permissions.ts` (mirrors backend list, `navFor`), `status.ts` (labels, tones, `actionsFor`), `format.ts`, `forms.ts` |
+| `src/components/overview/` | `Quotas.tsx`: Overview's Quotas card (blocked services, YouTube uploads, storage) |
 | `src/pages/` | Overview, Topics, Scripts (+ `ScriptEditor`), Videos, Users (admin), Settings (admin), `LoginForm` — lazy-loaded |
 | `src/components/` | `layout/Shell`, `jobs/JobCard` + `JobList`, `ui/` primitives |
 

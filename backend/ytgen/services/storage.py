@@ -15,6 +15,7 @@ class Storage(Protocol):
     def get(self, key: str, path: Path) -> bool: ...
     def exists(self, key: str) -> bool: ...
     def presign(self, key: str, seconds: int = 3600) -> str: ...
+    def usage_bytes(self) -> int: ...
 
 
 class LocalStorage:
@@ -39,6 +40,9 @@ class LocalStorage:
 
     def presign(self, key: str, seconds: int = 3600) -> str:
         return (self.root / key).resolve().as_uri()
+
+    def usage_bytes(self) -> int:
+        return sum(p.stat().st_size for p in self.root.rglob("*") if p.is_file())
 
 
 _MIME = {".mp4": "video/mp4", ".jpg": "image/jpeg", ".wav": "audio/wav", ".json": "application/json"}
@@ -97,6 +101,10 @@ class S3Storage:
             return url
         parts = urlsplit(url)
         return f"{self.public_base}{parts.path}?{parts.query}"
+
+    def usage_bytes(self) -> int:
+        pages = self.s3.get_paginator("list_objects_v2").paginate(Bucket=self.bucket)
+        return sum(o["Size"] for page in pages for o in page.get("Contents", []))
 
 
 def make_storage(settings: Settings) -> Storage:

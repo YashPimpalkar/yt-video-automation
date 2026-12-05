@@ -2,6 +2,7 @@ import { Link } from "react-router";
 import { useJobs, useRunNow, useStatus } from "../api/hooks";
 import { Can } from "../auth/Can";
 import { JobList } from "../components/jobs/JobList";
+import { QuotaCard } from "../components/overview/Quotas";
 import { Button, Card, ErrorText, PageHeader } from "../components/ui";
 import { countBy } from "../lib/forms";
 import { useLive } from "../realtime/LiveJobs";
@@ -76,7 +77,10 @@ export function Overview() {
           </div>
           <JobList jobs={(jobs.data ?? []).slice(0, 4)} loading={jobs.isPending} />
         </div>
-        <Health />
+        <div className="flex flex-col gap-4">
+          <Health />
+          <QuotaCard />
+        </div>
       </div>
     </>
   );

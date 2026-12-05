@@ -6,6 +6,7 @@ export type Job = S["JobOut"];
 export type Topic = S["TopicOut"];
 export type AppUser = S["UserOut"];
 export type Health = S["Health"];
+export type Quotas = S["Quotas"];
 export type UserCreate = S["UserCreate"];
 export type UserPatch = S["UserPatch"];
 export type SettingsPatch = S["SettingsPatch"];

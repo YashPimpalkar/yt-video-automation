@@ -93,6 +93,8 @@ class Settings(BaseSettings):
     publish_mode: Literal["review", "auto"] = "review"
     require_upload_request: bool = False
     drive_backup: Literal["fallback", "always"] = "always"
+    # Object storage limit of your Neon plan, for the dashboard's Quotas bar; 0 = unknown (size only).
+    storage_limit_gb: float = 0.0
     videos_per_day: int = Field(default=2, ge=0, le=20)
     niche: str = ""
     language: str = "en"

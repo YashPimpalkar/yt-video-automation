@@ -306,3 +306,19 @@ def test_unlisted_queues_an_unlisted_upload_and_plain_upload_clears_it(
         s.commit()
     r = client.post(f"/api/jobs/{job_id}/upload", headers=h("admin"))
     assert r.status_code == 200 and "privacy" not in _flags(session_factory, job_id)
+
+
+def test_quotas_for_any_signed_in_user(ctx: tuple[TestClient, Dispatcher]) -> None:
+    client, _ = ctx
+    assert client.get("/api/quotas").status_code == 401
+    r = client.get("/api/quotas", headers=h("user"))
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["blocks"] == [] and body["youtube"]["upload_limit"] == 6
+    assert body["storage"] == {"used_bytes": 0, "limit_bytes": None}  # STORAGE_LIMIT_GB unset: size only
+
+
+def test_openapi_hides_the_auth_proxy(ctx: tuple[TestClient, Dispatcher]) -> None:
+    # One route with six methods gave six identical operation IDs, which broke the generated frontend types.
+    paths = ctx[0].get("/openapi.json").json()["paths"]
+    assert not any(p.startswith("/neon-auth") for p in paths) and "/api/quotas" in paths

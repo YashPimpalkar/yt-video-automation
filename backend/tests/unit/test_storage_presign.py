@@ -37,3 +37,21 @@ def test_presign_uses_the_public_base_when_set() -> None:
 def test_make_storage_passes_the_setting() -> None:
     s = Settings(database_url="sqlite://", aws_endpoint_url_s3=ENDPOINT, storage_public_base="/neon-storage")
     assert make_storage(s).presign("jobs/j1/thumb.jpg").startswith("/neon-storage/")
+
+
+def test_s3_usage_sums_every_page_of_objects() -> None:
+    from botocore.stub import Stubber
+
+    storage = S3Storage("videos", ENDPOINT)
+    with Stubber(storage.s3) as stub:
+        stub.add_response(
+            "list_objects_v2",
+            {"Contents": [{"Key": "a", "Size": 100}], "IsTruncated": True, "NextContinuationToken": "t"},
+            {"Bucket": "videos"},
+        )
+        stub.add_response(
+            "list_objects_v2",
+            {"Contents": [{"Key": "b", "Size": 23}], "IsTruncated": False},
+            {"Bucket": "videos", "ContinuationToken": "t"},
+        )
+        assert storage.usage_bytes() == 123

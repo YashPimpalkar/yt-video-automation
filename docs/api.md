@@ -9,6 +9,7 @@
 | GET | `/api/health` | — |
 | GET | `/api/me` | signed in |
 | GET | `/api/status` | signed in |
+| GET | `/api/quotas` | signed in | blocked services, YouTube uploads today, storage used (see quota-resume.md) |
 | GET/POST | `/api/topics` | `topics.view` / `topics.suggest` |
 | POST | `/api/topics/suggest` | `topics.suggest` |
 | POST | `/api/topics/{id}/accept`, `/reject` | `topics.manage` |

@@ -42,7 +42,11 @@ def _request_headers(request: Request) -> dict[str, str]:
     }
 
 
-@router.api_route("/neon-auth/{path:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"])
+@router.api_route(
+    "/neon-auth/{path:path}",
+    methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    include_in_schema=False,
+)
 async def neon_auth(path: str, request: Request, settings: Settings = Depends(get_settings_dep)) -> Response:
     url = _upstream(settings, path)
     async with httpx.AsyncClient(timeout=30) as client:

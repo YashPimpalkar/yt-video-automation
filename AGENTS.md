@@ -270,3 +270,11 @@ neon deploy --env .env.local                   # apply neon.ts
   YouTube fails; a Drive error doesn't stop the YouTube upload. `fallback` on the dashboard still means Drive only when
   YouTube fails. Tests first: `test_pipeline.py::test_drive_copy_is_made_before_youtube_upload`, `test_config.py`
   (the full-run test now expects the Drive copy). Docs: `drive-fallback.md`, `config.md`, `architecture.md`.
+- **2026-12-05** — Quotas panel on the Overview page: services blocked now (with time to reset), YouTube uploads today
+  out of 6 (resets midnight Pacific) and object-storage size. New `GET /api/quotas` (`services/quotas.py`),
+  `Storage.usage_bytes` (S3 lists the bucket), `STORAGE_LIMIT_GB` (0 = size only; Neon doesn't publish a free
+  object-storage limit, and the bucket already holds ~1.3 GB). The Neon Auth proxy route is hidden from the OpenAPI
+  schema (its six methods shared one operation ID and broke the generated `frontend/src/api/schema.ts`, now
+  regenerated). Tests first: `test_quotas.py`, `test_api.py`, `test_storage_presign.py`, `Quotas.test.tsx`.
+  Docs: `quota-resume.md`, `api.md`, `config.md`, `dashboard.md`.
+

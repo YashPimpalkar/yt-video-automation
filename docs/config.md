@@ -21,6 +21,7 @@ Read by `backend/ytgen/core/config.py` (`Settings`) from env, then `.env.local`,
 | `FORMATS` ✎ | `short,long` | formats auto mode makes |
 | `PUBLISH_MODE` ✎ | `review` | `review` = private + approve; `auto` = public |
 | `REQUIRE_UPLOAD_REQUEST` ✎ | `false` | stop at `rendered` until someone clicks Upload |
+| `STORAGE_LIMIT_GB` | `0` | your Neon plan's object-storage limit, for the Quotas bar; `0` = show size only |
 | `DRIVE_BACKUP` ✎ | `always` | `always`: every video to Drive first, then YouTube; `fallback`: Drive only if YouTube fails |
 | `STORAGE_PUBLIC_BASE` | — | `/neon-storage` (Vercel API + local): preview/download links become same-origin; the dashboard rewrites them to Neon storage |
 | `DRIVE_FOLDER_ID` | — | Drive folder for copies (ID or share link); needs full `drive` scope; unset → app-made `YTGen/` |

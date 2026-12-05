@@ -227,6 +227,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/jobs/{job_id}/unlisted": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload Unlisted
+         * @description Upload as Unlisted (YouTube's API has no drafts): only people with the link see it until approved.
+         */
+        post: operations["upload_unlisted_api_jobs__job_id__unlisted_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/jobs/{job_id}/retry": {
         parameters: {
             query?: never;
@@ -255,6 +275,26 @@ export interface paths {
         put?: never;
         /** Approve */
         post: operations["approve_api_jobs__job_id__approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/jobs/{job_id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject
+         * @description Reviewer says no: delete the private YouTube upload (if any) and mark the job rejected.
+         */
+        post: operations["reject_api_jobs__job_id__reject_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -307,6 +347,26 @@ export interface paths {
          * @description Last `ytgen check` result, written by the pipeline at the start of every tick.
          */
         get: operations["api_status_api_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/quotas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Quotas
+         * @description Blocked services, today's YouTube uploads and storage used (docs/quota-resume.md).
+         */
+        get: operations["quotas_api_quotas_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -426,6 +486,23 @@ export interface components {
             /** All Permissions */
             all_permissions: string[];
         };
+        /** QuotaBlockOut */
+        QuotaBlockOut: {
+            /** Key */
+            key: string;
+            /**
+             * Until
+             * Format: date-time
+             */
+            until: string;
+        };
+        /** Quotas */
+        Quotas: {
+            /** Blocks */
+            blocks: components["schemas"]["QuotaBlockOut"][];
+            youtube: components["schemas"]["YouTubeQuota"];
+            storage: components["schemas"]["StorageQuota"];
+        };
         /** Scene */
         Scene: {
             /** Narration */
@@ -494,6 +571,13 @@ export interface components {
             synthetic_media?: boolean | null;
             /** Music Volume */
             music_volume?: number | null;
+        };
+        /** StorageQuota */
+        StorageQuota: {
+            /** Used Bytes */
+            used_bytes: number | null;
+            /** Limit Bytes */
+            limit_bytes: number | null;
         };
         /** SuggestRequest */
         SuggestRequest: {
@@ -606,6 +690,18 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /** YouTubeQuota */
+        YouTubeQuota: {
+            /** Uploads Today */
+            uploads_today: number;
+            /** Upload Limit */
+            upload_limit: number;
+            /**
+             * Resets At
+             * Format: date-time
+             */
+            resets_at: string;
         };
     };
     responses: never;
@@ -1064,6 +1160,37 @@ export interface operations {
             };
         };
     };
+    upload_unlisted_api_jobs__job_id__unlisted_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     retry_api_jobs__job_id__retry_post: {
         parameters: {
             query?: never;
@@ -1096,6 +1223,37 @@ export interface operations {
         };
     };
     approve_api_jobs__job_id__approve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reject_api_jobs__job_id__reject_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -1195,6 +1353,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Health"];
+                };
+            };
+        };
+    };
+    quotas_api_quotas_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Quotas"];
                 };
             };
         };

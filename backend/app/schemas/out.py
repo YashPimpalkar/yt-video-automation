@@ -62,3 +62,25 @@ class JobOut(BaseModel):
 class Health(BaseModel):
     ok: bool
     checks: dict[str, Any] | None = None
+
+
+class QuotaBlockOut(BaseModel):
+    key: str
+    until: datetime
+
+
+class YouTubeQuota(BaseModel):
+    uploads_today: int
+    upload_limit: int
+    resets_at: datetime
+
+
+class StorageQuota(BaseModel):
+    used_bytes: int | None
+    limit_bytes: int | None
+
+
+class Quotas(BaseModel):
+    blocks: list[QuotaBlockOut]
+    youtube: YouTubeQuota
+    storage: StorageQuota
