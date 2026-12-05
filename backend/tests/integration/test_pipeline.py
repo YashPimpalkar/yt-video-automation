@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from tests.conftest import NOW
 from tests.integration.fakes import (
+    SCRIPT,
     Calls,
     FakeCaptions,
     FakeFootage,
@@ -409,3 +410,28 @@ def test_drive_copy_is_made_before_youtube_upload(
     assert uploads == ["drive:private", "youtube:private"]
     job = get(session_factory, job_id)
     assert job.drive_url == "https://drive/x" and job.youtube_id == "youtube-id"
+
+
+STORY = {
+    **SCRIPT,
+    "characters": "Mira, a ten-year-old girl with curly red hair and a yellow raincoat; robot dog Bolt.",
+}
+
+
+def test_story_videos_draw_every_scene_with_the_same_characters(
+    settings: Settings, session_factory: sessionmaker[Session], tmp_path: Path
+) -> None:
+    calls = Calls()
+    ctx = _footage_ctx(settings, session_factory, tmp_path, calls, FakeFootage(calls), FakeImage(calls))
+    story_llm = {"gemini": FakeLLM("gemini", calls, payload=STORY)}
+    ctx = replace(ctx, providers=replace(ctx.providers, llm=story_llm))
+    job_id = new_job(session_factory, fmt="story")
+    run_job(job_id, ctx)
+    job = get(session_factory, job_id)
+    assert job.stage != Stage.FOOTAGE and job.status != JobStatus.FAILED, job.error
+    assert {v["id"] for v in job.artifacts["footage"].values()} == {"ai-0", "ai-1", "ai-2"}
+    assert not any(role == "footage" for role, _ in calls.log)  # no stock search for stories
+    prompts = [p for role, p in calls.log if role == "image"]
+    assert len(prompts) == 3
+    assert all(p.startswith("Mira, a ten-year-old girl with curly red hair") for p in prompts)
+    assert "It has moonquakes." in prompts[1]

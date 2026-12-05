@@ -8,7 +8,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
 
-Format = Literal["short", "long"]
+Format = Literal["short", "long", "story"]
 Orientation = Literal["portrait", "landscape"]
 
 
@@ -66,6 +66,7 @@ class FormatSpec:
 FORMAT_SPECS: dict[str, FormatSpec] = {
     "short": FormatSpec(1080, 1920, 45, 6, 8, 3),
     "long": FormatSpec(1920, 1080, 420, 30, 50, 6),
+    "story": FormatSpec(1920, 1080, 450, 40, 70, 6),  # 5-10 min story, every scene an AI image
 }
 
 
@@ -89,6 +90,8 @@ class Script(BaseModel):
     tags: list[str] = Field(default_factory=list)
     hook: str
     scenes: list[Scene] = Field(min_length=3)
+    # Story mode: what the characters and the world look like, repeated in every image prompt so they match.
+    characters: str = ""
 
     @field_validator("title")
     @classmethod

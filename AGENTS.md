@@ -277,4 +277,14 @@ neon deploy --env .env.local                   # apply neon.ts
   schema (its six methods shared one operation ID and broke the generated `frontend/src/api/schema.ts`, now
   regenerated). Tests first: `test_quotas.py`, `test_api.py`, `test_storage_presign.py`, `Quotas.test.tsx`.
   Docs: `quota-resume.md`, `api.md`, `config.md`, `dashboard.md`.
+- **2026-12-05** — Story mode and Drive storage (user's request). New format `story`: one continuing 5–10 min story
+  (`prompts/script_story.md`, `FormatSpec` 1920×1080, 450 s, 40–70 scenes) with a `characters` sheet on `Script`;
+  every scene is an AI image whose prompt starts with that sheet so the characters stay alike (`stage_footage`,
+  `_image_prompt`). Offered on the Scripts page (`frontend/src/lib/videoFormats.ts`) and in `FORMATS`. Storage:
+  new `STORAGE` setting (default `drive`); `services/drive_storage.py` keeps files in
+  `<root>/ytgen-work/jobs/<id>/` through new `Drive.folder/find/put_file/download/quota`
+  (`providers/upload/drive.py`); `FallbackStorage` still reads older files from the Neon bucket. Dashboard
+  "open video" links become private Drive links; Quotas shows the Drive account's use and limit. Tests first:
+  `test_drive_storage.py`, `test_drive_folder.py`, `test_story_format.py`, `test_pipeline.py`, `test_api.py`,
+  `videoFormats.test.ts`. Docs: `config.md`, `script.md`, `footage.md`, `database.md`.
 

@@ -527,6 +527,11 @@ export interface components {
             hook: string;
             /** Scenes */
             scenes: components["schemas"]["Scene"][];
+            /**
+             * Characters
+             * @default
+             */
+            characters: string;
         };
         /** ScriptRequest */
         ScriptRequest: {
@@ -539,7 +544,7 @@ export interface components {
              * @default short
              * @enum {string}
              */
-            format: "short" | "long";
+            format: "short" | "long" | "story";
         };
         /** SettingsPatch */
         SettingsPatch: {
@@ -602,7 +607,7 @@ export interface components {
              */
             angle: string;
             /** Formats */
-            formats?: ("short" | "long")[];
+            formats?: ("short" | "long" | "story")[];
         };
         /** TopicOut */
         TopicOut: {

@@ -15,3 +15,11 @@ Neon Postgres (project `withered-paper-45569284`, branch `production`). SQLAlche
 
 Indexes: jobs by status, (status, resume_at), created_by, created_at; topics by status. Object Storage (bucket `videos`, private; uploads use 16 MB parts × 4 in parallel and 6 standard retries) holds
 renders, thumbnails and per-scene audio; the API hands out presigned URLs (`GET /api/jobs/{id}/video-url`).
+
+**Drive storage (default).** With `STORAGE=drive` and Google Drive configured, `make_storage` returns
+`FallbackStorage(DriveStorage, bucket)`: work files and videos are written to Drive, in
+`<DRIVE_FOLDER_ID or YTGen>/ytgen-work/jobs/<job id>/<file>` (re-saving a file updates it, no duplicates), and files
+saved before the switch are still read from the bucket. Dashboard links to Drive files are private
+`drive.google.com/file/d/<id>/view` links that open for the signed-in owner. The Quotas panel shows the Google
+account's storage use and limit.
+

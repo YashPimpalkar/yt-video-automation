@@ -4,6 +4,7 @@ import { useGenerateScript, useJobs } from "../api/hooks";
 import { Button, Card, Empty, ErrorText, Field, PageHeader, Select, StatusBadge } from "../components/ui";
 import { useLive } from "../realtime/LiveJobs";
 import { ScriptEditor } from "./ScriptEditor";
+import { VIDEO_FORMATS, formatHint, type VideoFormat } from "../lib/videoFormats";
 
 export function Scripts() {
   const [params, setParams] = useSearchParams();
@@ -11,7 +12,7 @@ export function Scripts() {
   const jobs = useJobs(useLive());
   const generate = useGenerateScript();
   const [topic, setTopic] = useState("");
-  const [format, setFormat] = useState<"short" | "long">("short");
+  const [format, setFormat] = useState<VideoFormat>("short");
   const withScript = (jobs.data ?? []).filter((j) => j.script);
   const job = withScript.find((j) => j.id === selected);
 
@@ -30,7 +31,8 @@ export function Scripts() {
           <Card>
             <form onSubmit={submit} className="space-y-3">
               <Field label="Topic" required minLength={3} value={topic} onChange={(e) => setTopic(e.target.value)} />
-              <Select label="Format" options={["short", "long"]} value={format} onChange={(e) => setFormat(e.target.value as "short" | "long")} />
+              <Select label="Format" options={VIDEO_FORMATS} value={format} onChange={(e) => setFormat(e.target.value as VideoFormat)} />
+              <p className="text-xs text-slate-500">{formatHint(format)}</p>
               <ErrorText error={generate.error} />
               <Button type="submit" className="w-full" disabled={generate.isPending}>
                 {generate.isPending ? "Writing… (up to a minute)" : "Write script"}

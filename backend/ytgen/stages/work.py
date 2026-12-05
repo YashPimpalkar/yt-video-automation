@@ -127,11 +127,15 @@ def stage_footage(r: Run) -> None:
     spec = FORMAT_SPECS[r.job.format]
     voice, done = r.artifacts("voice"), r.artifacts("footage")
     used = {str(v["id"]) for v in done.values()}
+    story = r.job.format == "story" and r.ctx.providers.image is not None
     todo: list[tuple[int, Any, float]] = []  # (scene, clip choice or None = AI image, seconds needed)
     for i, scene in enumerate(r.script.scenes):  # pick sequentially so clips stay unique
         if str(i) in done:
             continue
         need = float(voice[str(i)]["duration"]) + SCENE_PAD
+        if story:  # every story scene is drawn, so the same characters appear throughout
+            todo.append((i, None, need))
+            continue
         choice = _stock_clip(r, scene.search_query, spec.orientation, need, used)
         if choice is not None:
             used.add(choice.id)
@@ -157,6 +161,13 @@ def _image_prompt(r: Run, i: int) -> str:
     """A detailed prompt in the context of the video title, so AI images match the whole video, not just the
     scene's few search words."""
     scene = r.script.scenes[i]
+    if r.job.format == "story":
+        # Character sheet first, so a long narration can't push it out of the 900-character limit.
+        return (
+            f"{r.script.characters} Story scene: {scene.search_query}. {scene.narration} "
+            "Keep exactly the same characters, faces, clothes and art style as every other scene. "
+            "Cinematic digital illustration, warm storybook colours, detailed, expressive, 16:9 frame."
+        ).strip()[:900]
     return (
         f'A single still frame from a YouTube video titled "{r.script.title}" about {r.job.topic}. '
         f'This scene shows {scene.search_query}. The narrator says: "{scene.narration}" '

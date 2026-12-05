@@ -8,6 +8,7 @@ Read by `backend/ytgen/core/config.py` (`Settings`) from env, then `.env.local`,
 |---|---|---|
 | `DATABASE_URL` | sqlite file | Postgres pooled URL (API, worker) |
 | `DATABASE_URL_UNPOOLED` | — | direct URL for Alembic |
+| `STORAGE` | `drive` | where work files and videos live: `drive` (Google Drive `<root>/ytgen-work/`, when Drive is configured) or `bucket`; with `drive`, older files are still read from the bucket |
 | `STORAGE_BUCKET`, `AWS_ENDPOINT_URL_S3` (+ AWS keys) | `videos` | Neon Object Storage; unset → local `WORK_DIR` |
 | `LLM_PROVIDERS` ✎ | `gemini:gemini-3.5-flash,groq:openai/gpt-oss-120b,nvidia:nvidia/nemotron-3.5-super-vl-120b-a12b,nvidia:nvidia/nemotron-3.5-lightning-30b-a3b` | priority list `provider:model`; one provider may appear with several models |
 | `TTS_PROVIDERS` ✎ | four Gemini TTS models (see voice.md), then `piper` | `provider:model:voice` |
@@ -18,10 +19,10 @@ Read by `backend/ytgen/core/config.py` (`Settings`) from env, then `.env.local`,
 | `PIXABAY_API_KEY` / `PEXELS_API_KEY` | — | footage keys |
 | `VEO_MODEL` | — | only for `veo` |
 | `UPLOAD_TARGETS` ✎ | `youtube,drive` | tried in order; read per job, so a dashboard change applies to the next upload. `ytgen run --no-upload` overrides it (`Context.overrides`) |
-| `FORMATS` ✎ | `short,long` | formats auto mode makes |
+| `FORMATS` ✎ | `short,long` | formats auto mode makes (`short`, `long`, `story`) |
 | `PUBLISH_MODE` ✎ | `review` | `review` = private + approve; `auto` = public |
 | `REQUIRE_UPLOAD_REQUEST` ✎ | `false` | stop at `rendered` until someone clicks Upload |
-| `STORAGE_LIMIT_GB` | `0` | your Neon plan's object-storage limit, for the Quotas bar; `0` = show size only |
+| `STORAGE_LIMIT_GB` | `0` | storage limit for the Quotas bar; `0` = the Drive account's own limit (bucket: size only) |
 | `DRIVE_BACKUP` ✎ | `always` | `always`: every video to Drive first, then YouTube; `fallback`: Drive only if YouTube fails |
 | `STORAGE_PUBLIC_BASE` | — | `/neon-storage` (Vercel API + local): preview/download links become same-origin; the dashboard rewrites them to Neon storage |
 | `DRIVE_FOLDER_ID` | — | Drive folder for copies (ID or share link); needs full `drive` scope; unset → app-made `YTGen/` |

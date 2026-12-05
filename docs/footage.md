@@ -26,3 +26,10 @@ follows the footage.
 image (`IMAGE_PROVIDER`, default NVIDIA FLUX.1-schnell) shown with a slow zoom for the scene length.
 Clips must also share a tag with the video topic (its subject); AI image prompts use the title, topic and the
 scene narration.
+
+**Story mode.** `story` videos skip stock footage: every scene is an AI image. The prompt starts with the script's
+`characters` sheet (kept first so the 900-character limit never cuts it), then the scene's picture description and
+narration, and asks for the same characters and art style every time (`stages/work.py::_image_prompt`). Characters
+look similar from scene to scene, not identical (FLUX has no character lock). With no image provider configured,
+story scenes fall back to stock clips.
+

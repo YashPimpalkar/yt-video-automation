@@ -322,3 +322,10 @@ def test_openapi_hides_the_auth_proxy(ctx: tuple[TestClient, Dispatcher]) -> Non
     # One route with six methods gave six identical operation IDs, which broke the generated frontend types.
     paths = ctx[0].get("/openapi.json").json()["paths"]
     assert not any(p.startswith("/neon-auth") for p in paths) and "/api/quotas" in paths
+
+
+def test_story_scripts_can_be_generated(ctx: tuple[TestClient, Dispatcher]) -> None:
+    client, _ = ctx
+    r = client.post("/api/scripts", json={"topic": "A lost whale", "format": "story"}, headers=h("admin"))
+    assert r.status_code == 201, r.text
+    assert r.json()["format"] == "story"

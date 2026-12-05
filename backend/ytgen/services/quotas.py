@@ -6,6 +6,7 @@ provider answers "quota exhausted"), uploads since YouTube's daily reset, and by
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -27,9 +28,9 @@ def pacific_day(now: datetime) -> tuple[datetime, datetime]:
     return start.astimezone(UTC), (start + timedelta(days=1)).astimezone(UTC)
 
 
-def _storage_bytes(storage: Storage) -> int | None:
+def _safe(read: Callable[[], int | None]) -> int | None:
     try:
-        return storage.usage_bytes()
+        return read()
     except Exception:  # the panel shows "unknown" instead of failing
         return None
 
@@ -46,5 +47,8 @@ def summary(s: Session, storage: Storage, now: datetime, limit_bytes: int | None
             "upload_limit": YOUTUBE_DAILY_UNITS // YOUTUBE_UPLOAD_UNITS,
             "resets_at": reset,
         },
-        "storage": {"used_bytes": _storage_bytes(storage), "limit_bytes": limit_bytes},
+        "storage": {
+            "used_bytes": _safe(storage.usage_bytes),
+            "limit_bytes": limit_bytes or _safe(storage.limit_bytes),
+        },
     }

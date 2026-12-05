@@ -1,4 +1,6 @@
-"""Object storage for work files and finished videos: Neon Object Storage (S3 API) or a local folder."""
+"""Storage for work files and finished videos: Google Drive (default, `services/drive_storage.py`), Neon
+Object Storage (S3 API) or a local folder. With Drive, files saved to the bucket before the switch are
+still read."""
 
 from __future__ import annotations
 
@@ -16,6 +18,7 @@ class Storage(Protocol):
     def exists(self, key: str) -> bool: ...
     def presign(self, key: str, seconds: int = 3600) -> str: ...
     def usage_bytes(self) -> int: ...
+    def limit_bytes(self) -> int | None: ...
 
 
 class LocalStorage:
@@ -43,6 +46,9 @@ class LocalStorage:
 
     def usage_bytes(self) -> int:
         return sum(p.stat().st_size for p in self.root.rglob("*") if p.is_file())
+
+    def limit_bytes(self) -> int | None:
+        return None
 
 
 _MIME = {".mp4": "video/mp4", ".jpg": "image/jpeg", ".wav": "audio/wav", ".json": "application/json"}
@@ -106,8 +112,50 @@ class S3Storage:
         pages = self.s3.get_paginator("list_objects_v2").paginate(Bucket=self.bucket)
         return sum(o["Size"] for page in pages for o in page.get("Contents", []))
 
+    def limit_bytes(self) -> int | None:
+        return None  # Neon doesn't publish one; STORAGE_LIMIT_GB can set it
 
-def make_storage(settings: Settings) -> Storage:
+
+class FallbackStorage:
+    """Writes to `primary`; reads fall back to `legacy` (files saved before switching storage)."""
+
+    def __init__(self, primary: Storage, legacy: Storage) -> None:
+        self.primary = primary
+        self.legacy = legacy
+
+    def put(self, key: str, path: Path) -> None:
+        self.primary.put(key, path)
+
+    def get(self, key: str, path: Path) -> bool:
+        return self.primary.get(key, path) or self.legacy.get(key, path)
+
+    def exists(self, key: str) -> bool:
+        return self.primary.exists(key) or self.legacy.exists(key)
+
+    def presign(self, key: str, seconds: int = 3600) -> str:
+        store = self.primary if self.primary.exists(key) else self.legacy
+        return store.presign(key, seconds)
+
+    def usage_bytes(self) -> int:
+        return self.primary.usage_bytes()
+
+    def limit_bytes(self) -> int | None:
+        return self.primary.limit_bytes()
+
+
+def _bucket(settings: Settings) -> Storage:
     if settings.aws_endpoint_url_s3:
         return S3Storage(settings.storage_bucket, settings.aws_endpoint_url_s3, settings.storage_public_base)
     return LocalStorage(settings.work_dir / "storage")
+
+
+def make_storage(settings: Settings) -> Storage:
+    """STORAGE=drive (default) uses Google Drive when it's configured, else the bucket."""
+    from ytgen.providers.upload.drive import Drive, drive_configured
+
+    if settings.storage == "drive" and drive_configured(settings):
+        from ytgen.services.drive_storage import DriveStorage
+
+        drive = Drive(settings)
+        return FallbackStorage(DriveStorage(drive, drive.root()), _bucket(settings))
+    return _bucket(settings)

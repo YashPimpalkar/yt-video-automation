@@ -22,7 +22,7 @@ class UserPatch(BaseModel):
 class TopicCreate(BaseModel):
     title: str = Field(min_length=3, max_length=300)
     angle: str = ""
-    formats: list[Literal["short", "long"]] = Field(default_factory=lambda: ["short"])  # type: ignore[arg-type]
+    formats: list[Literal["short", "long", "story"]] = Field(default_factory=lambda: ["short"])  # type: ignore[arg-type]
 
 
 class SuggestRequest(BaseModel):
@@ -33,7 +33,7 @@ class SuggestRequest(BaseModel):
 class ScriptRequest(BaseModel):
     topic: str | None = Field(default=None, max_length=300)
     topic_id: str | None = None
-    format: Literal["short", "long"] = "short"
+    format: Literal["short", "long", "story"] = "short"
 
 
 class SettingsPatch(BaseModel):
