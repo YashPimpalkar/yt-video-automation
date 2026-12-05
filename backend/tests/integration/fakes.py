@@ -131,7 +131,9 @@ class FakeMedia:
     def render(self, **kwargs: Any) -> None:
         Path(kwargs["out"]).write_bytes(b"mp4")
 
-    def image_clip(self, image: Path, out: Path, seconds: float, width: int, height: int) -> None:
+    def image_clip(
+        self, image: Path, out: Path, seconds: float, width: int, height: int, *, crop: bool = False
+    ) -> None:
         out.write_bytes(b"clip-from-" + image.read_bytes())
 
     def thumbnail(self, video: Path, title: str, out: Path) -> None:

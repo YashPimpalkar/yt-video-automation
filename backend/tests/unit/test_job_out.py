@@ -47,3 +47,21 @@ def test_job_out_without_artifacts_has_empty_counts() -> None:
         updated_at=now,
     )
     assert JobOut.model_validate(job).model_dump()["counts"] == {}
+
+
+def test_scene_counts_leave_out_the_trailer_hook() -> None:
+    now = datetime(2026, 12, 6, tzinfo=UTC)
+    voice = {"hook": {"duration": 4}, "0": {"duration": 3}, "1": {"duration": 3}}
+    job = Job(
+        id="j3",
+        topic="t",
+        format="story",
+        status="running",
+        stage="footage",
+        progress=0,
+        pinned={},
+        artifacts={"voice": voice, "refs": {"setting": "k"}},
+        created_at=now,
+        updated_at=now,
+    )
+    assert JobOut.model_validate(job).model_dump()["counts"] == {"voice": 2}

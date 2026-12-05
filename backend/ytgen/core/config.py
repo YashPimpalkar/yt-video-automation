@@ -82,6 +82,8 @@ class Settings(BaseSettings):
     image_provider: str = (
         "cloudflare:@cf/black-forest-labs/flux-1-schnell,nvidia:black-forest-labs/flux.1-schnell"
     )
+    # Story scenes drawn from reference pictures of the setting and cast (same faces every scene); "" = off.
+    ref_image_provider: str = "cloudflare:@cf/black-forest-labs/flux-2-klein-4b"
     kokoro_dir: Path = Path("/opt/kokoro")  # Kokoro-82M model + voices (baked into the Docker image)
     # Kokoro first: no API quota. Gemini voices can be added back, e.g.
     # "gemini:gemini-3.8-flash-tts:Kore,kokoro:kokoro-82m:af_heart,piper".

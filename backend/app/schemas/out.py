@@ -64,7 +64,12 @@ class JobOut(BaseModel):
     def counts(self) -> dict[str, int]:
         """Per-step progress for the dashboard: scenes voiced/drawn, plus 1 per finished file."""
         arts = self.artifacts or {}
-        out = {k: len(arts.get(k) or {}) for k in ("voice", "footage") if arts.get(k)}
+        # scene keys only: a story's voice also has "hook" (the trailer line)
+        out = {
+            k: sum(1 for i in arts.get(k) or {} if str(i).isdigit())
+            for k in ("voice", "footage")
+            if arts.get(k)
+        }
         return out | {name: 1 for name in arts.get("files") or {}}
 
 

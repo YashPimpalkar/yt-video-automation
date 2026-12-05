@@ -23,6 +23,7 @@ class Providers:
     captions: Mapping[str, Any] = field(default_factory=dict)
     footage: Any = None
     image: Any = None  # AI image generator for scenes with no matching clip (optional)
+    ref_image: Any = None  # story scenes drawn from reference pictures of the setting and cast (optional)
     uploaders: Mapping[str, Any] = field(default_factory=dict)
 
     def get(self, role: str, pin: Pin) -> Any:
@@ -59,7 +60,13 @@ class RegistryProviders(Providers):
             if name and registry.is_configured("image", name, settings)
         ]
         image = ImageChain(services) if services else None
-        super().__init__(footage=footage, image=image, uploaders=uploaders)
+        name, _, model = settings.ref_image_provider.partition(":")
+        ref_image = (
+            ImageChain([registry.create("ref_image", Pin(provider=name, model=model), settings)])
+            if name and registry.is_configured("ref_image", name, settings)
+            else None
+        )
+        super().__init__(footage=footage, image=image, ref_image=ref_image, uploaders=uploaders)
 
     def get(self, role: str, pin: Pin) -> Any:
         key = (role, pin.provider, pin.model, pin.voice)

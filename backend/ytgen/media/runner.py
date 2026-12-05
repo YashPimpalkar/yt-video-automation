@@ -77,8 +77,10 @@ class FFmpegMedia:
             )
         )
 
-    def image_clip(self, image: Path, out: Path, seconds: float, width: int, height: int) -> None:
-        run(build_image_clip_cmd(image, out, seconds, width, height))
+    def image_clip(
+        self, image: Path, out: Path, seconds: float, width: int, height: int, *, crop: bool = False
+    ) -> None:
+        run(build_image_clip_cmd(image, out, seconds, width, height, crop=crop))
 
     def thumbnail(self, video: Path, title: str, out: Path) -> None:
         from PIL import Image, ImageDraw, ImageFont

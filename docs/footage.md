@@ -36,3 +36,13 @@ narration, and asks for the same characters and art style every time (`stages/wo
 look similar from scene to scene, not identical (FLUX has no character lock). With no image provider configured,
 story scenes fall back to stock clips.
 
+**Story references (same faces every scene).** With `REF_IMAGE_PROVIDER` (default Cloudflare FLUX.2 [klein] 4B)
+the footage stage first draws 512x512 reference pictures of the script's `setting` and each `cast` member (up to
+3), stored as `ref_<name>.png` (artifact `refs`, reused by retries). Each scene is then drawn at 1024x512 from the
+setting plus the cast members listed in that scene, named "image 0", "image 1"... in the prompt, and cropped to
+16:9 (`_ref_scene`). klein's safety filter rejects some pictures (`ContentFlagged`; in tests about half of the
+scenes with a child character, almost none without): a flagged scene is tried once more with another seed, then
+drawn from text alone (`IMAGE_PROVIDER`), then a stock clip. Cost: ~31 neurons per reference, ~63-73 per scene
+attempt, so a 47-scene story uses roughly 4-6k of the 10k free daily neurons. The story prompt prefers adult or
+non-human main characters for this reason.
+

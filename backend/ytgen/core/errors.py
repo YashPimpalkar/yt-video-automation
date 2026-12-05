@@ -23,6 +23,14 @@ class ProviderError(YtgenError):
         self.retryable = retryable
 
 
+class ContentFlagged(ProviderError):
+    """The image service's safety filter rejected one picture. About that picture only: retry or draw it
+    another way, but keep using the service."""
+
+    def __init__(self, api: str, message: str = "output flagged") -> None:
+        super().__init__(api, message)
+
+
 class NotConfigured(YtgenError):
     def __init__(self, name: str) -> None:
         super().__init__(f"{name} is not configured")

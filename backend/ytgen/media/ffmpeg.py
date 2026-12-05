@@ -66,18 +66,26 @@ def build_render_cmd(
 
 
 def build_image_clip_cmd(
-    image: Path, out: Path, seconds: float, width: int, height: int, fps: int = 30
+    image: Path, out: Path, seconds: float, width: int, height: int, fps: int = 30, *, crop: bool = False
 ) -> list[str]:
     """A still image as a video clip with a slow zoom-in (Ken Burns), so AI-image scenes still move. The whole
     picture is kept: one whose shape differs from the video (Cloudflare's are square) sits centred on a
-    blurred, enlarged copy of itself instead of being cropped."""
+    blurred, enlarged copy of itself instead of being cropped. `crop=True` fills the frame instead, for images
+    already close to the video's shape (klein's 1024x512 story scenes)."""
     frames = max(1, round(seconds * fps))
     w2, h2 = width * 2, height * 2
+    fit = f"scale={w2}:{h2}:force_original_aspect_ratio=increase,crop={w2}:{h2}"
+    base = (
+        f"[0:v]{fit},"
+        if crop
+        else (
+            f"[0:v]split[a][b];[a]{fit},boxblur=40:2[bg];"
+            f"[b]scale={w2}:{h2}:force_original_aspect_ratio=decrease[fg];"
+            f"[bg][fg]overlay=(W-w)/2:(H-h)/2,"
+        )
+    )
     graph = (
-        f"[0:v]split[a][b];"
-        f"[a]scale={w2}:{h2}:force_original_aspect_ratio=increase,crop={w2}:{h2},boxblur=40:2[bg];"
-        f"[b]scale={w2}:{h2}:force_original_aspect_ratio=decrease[fg];"
-        f"[bg][fg]overlay=(W-w)/2:(H-h)/2,"
+        f"{base}"
         f"zoompan=z='min(zoom+0.0008,1.15)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d={frames}"
         f":s={width}x{height}:fps={fps},setsar=1"
     )

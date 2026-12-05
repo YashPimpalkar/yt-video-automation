@@ -12,8 +12,8 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from ytgen.core.config import BACKEND_DIR, Settings
-from ytgen.core.errors import ProviderError, QuotaExhausted, UploadFailed
-from ytgen.core.models import FORMAT_SPECS, JobStatus, Pin, Script, Word
+from ytgen.core.errors import ContentFlagged, ProviderError, QuotaExhausted, UploadFailed
+from ytgen.core.models import FORMAT_SPECS, MAX_CAST, JobStatus, Pin, Script, Word
 from ytgen.db.repositories import quota as quota_repo
 from ytgen.db.tables import Job
 from ytgen.media.ass import build_ass
@@ -24,6 +24,11 @@ from ytgen.services.context import Context
 from ytgen.services.pinning import choose, first_success
 from ytgen.services.quota import next_reset
 from ytgen.stages.upload import plan_upload
+
+# Story pictures: one art style for the reference pictures and every scene, so they look like one film.
+STORY_STYLE = "3D animated movie style, soft warm cinematic lighting, rich colours, expressive characters"
+REF_SIZE = 512  # klein reference images must be under 512x512
+SCENE_SIZE = (1024, 512)  # 2 output tiles (~half the neurons of 1024x576); cropped to 16:9 in the clip
 
 
 class Halt(Exception):
@@ -108,26 +113,35 @@ def stage_script(r: Run) -> None:
 def stage_voice(r: Run) -> None:
     pin = r.pin("tts", r.settings.tts_refs)
     tts = r.ctx.providers.get("tts", pin)
-    done = r.artifacts("voice")
+    done, script = r.artifacts("voice"), r.script
+    texts = {str(i): scene.narration for i, scene in enumerate(script.scenes)}
+    if _has_trailer(r):  # the hook is spoken over the trailer, before the first scene
+        texts = {"hook": script.hook} | texts
     # Sequential on purpose: free TTS tiers allow few requests per minute, and a quota stop must not leave
     # scenes half-finished in parallel.
-    for i, scene in enumerate(r.script.scenes):
-        if str(i) in done:
+    for name, text in texts.items():
+        if name in done:
             continue
-        path = r.workdir / f"voice_{i}.wav"
-        duration = tts.synthesize(scene.narration, path)
-        r.record("voice", str(i), {"key": r.save(f"voice_{i}.wav", path), "duration": duration})
-    parts = [r.local(f"voice_{i}.wav") for i in range(len(r.script.scenes))]
+        path = r.workdir / f"voice_{name}.wav"
+        duration = tts.synthesize(text, path)
+        r.record("voice", name, {"key": r.save(f"voice_{name}.wav", path), "duration": duration})
+    parts = [r.local(f"voice_{name}.wav") for name in texts]
     narration = r.workdir / "narration.wav"
     r.ctx.media.concat_audio(parts, narration)
     r.record("files", "narration", r.save("narration.wav", narration))
+
+
+def _has_trailer(r: Run) -> bool:
+    script = r.script
+    return r.job.format == "story" and bool(script.trailer and script.hook.strip())
 
 
 def stage_footage(r: Run) -> None:
     spec = FORMAT_SPECS[r.job.format]
     voice, done = r.artifacts("voice"), r.artifacts("footage")
     used = {str(v["id"]) for v in done.values()}
-    story = r.job.format == "story" and r.ctx.providers.image is not None
+    story = r.job.format == "story" and (r.ctx.providers.image or r.ctx.providers.ref_image) is not None
+    refs = _story_refs(r) if story else {}
     todo: list[tuple[int, Any, float]] = []  # (scene, clip choice or None = AI image, seconds needed)
     for i, scene in enumerate(r.script.scenes):  # pick sequentially so clips stay unique
         if str(i) in done:
@@ -142,23 +156,83 @@ def stage_footage(r: Run) -> None:
         todo.append((i, choice, need))
 
     def fetch(item: tuple[int, Any, float]) -> tuple[int, str, Path]:
-        return _scene_clip(r, item, frozenset(used))
+        return _scene_clip(r, item, frozenset(used), refs)
 
     with ThreadPoolExecutor(max_workers=r.settings.download_concurrency) as pool:
         for i, clip_id, path in pool.map(fetch, todo):
             r.record("footage", str(i), {"id": clip_id, "key": r.save(f"clip_{i}.mp4", path)})
 
 
-def _scene_clip(r: Run, item: tuple[int, Any, float], used: frozenset[str]) -> tuple[int, str, Path]:
-    """One scene's clip: the stock clip chosen, or an AI image as a slow-zoom clip (Cloudflare, then NVIDIA);
-    when every image service fails, a stock clip is the last resort."""
+def _story_refs(r: Run) -> dict[str, Path]:
+    """Reference pictures of the setting and each cast member, drawn once per video and stored, so retries and
+    later runs reuse them. One that can't be drawn is left out (its scenes still get the others)."""
+    service, script, done = r.ctx.providers.ref_image, r.script, r.artifacts("refs")
+    if service is None:
+        return {}
+    pose = "Standing, front view, plain light grey background."
+    wanted = [(c.name, f"Full-body character reference of {c.name}: {c.look}. {pose}") for c in script.cast]
+    if script.setting:
+        wanted.insert(0, ("setting", f"{script.setting} Wide view of the place, no people."))
+    refs: dict[str, Path] = {}
+    for name, prompt in wanted:
+        file = "ref_" + "".join(ch if ch.isalnum() else "_" for ch in name) + ".png"
+        if name not in done:
+            path = r.workdir / file
+            try:
+                service.generate(f"{prompt} {STORY_STYLE}", [], path, width=REF_SIZE, height=REF_SIZE)
+            except (ProviderError, QuotaExhausted):
+                continue
+            r.record("refs", name, r.save(file, path))
+        refs[name] = r.local(file)
+    return refs
+
+
+def _ref_scene(r: Run, i: int, refs: dict[str, Path], out: Path) -> None:
+    """Scene i drawn from the setting and the cast members in it; a flagged picture is tried once more with
+    another seed (klein's safety filter is hit-and-miss), then ContentFlagged is raised."""
+    scene = r.script.scenes[i]
+    names = [n for n in ["setting", *scene.cast[:MAX_CAST]] if n in refs]
+    images = " ".join(f"image {k} is {'the place' if n == 'setting' else n}." for k, n in enumerate(names))
+    prompt = (
+        f"{images} Story scene: {scene.search_query}. {scene.narration[:300]} Keep every face, hair, "
+        f"clothes and the place exactly as in the reference images. Cinematic widescreen frame. {STORY_STYLE}"
+    )
+    paths = [refs[n] for n in names]
+    width, height = SCENE_SIZE
+    try:
+        r.ctx.providers.ref_image.generate(prompt, paths, out, width=width, height=height)
+    except ContentFlagged:
+        r.ctx.providers.ref_image.generate(prompt, paths, out, width=width, height=height, seed=i + 1)
+
+
+def _ai_image(r: Run, i: int, refs: dict[str, Path], out: Path) -> bool:
+    """Draw scene i: from the reference pictures when there are any, else (or when flagged twice / klein is
+    down) from text alone. True when drawn from references (2:1, so the clip crops instead of blurring)."""
+    if refs:
+        try:
+            _ref_scene(r, i, refs, out)
+            return True
+        except (ProviderError, QuotaExhausted):
+            pass
+    if r.ctx.providers.image is None:
+        raise ProviderError("image", "no text-to-image service")
+    r.ctx.providers.image.generate(_image_prompt(r, i), FORMAT_SPECS[r.job.format].orientation, out)
+    return False
+
+
+def _scene_clip(
+    r: Run, item: tuple[int, Any, float], used: frozenset[str], refs: dict[str, Path]
+) -> tuple[int, str, Path]:
+    """One scene's clip: the stock clip chosen, or an AI image as a slow-zoom clip (story: klein from the
+    reference pictures, then Cloudflare/NVIDIA from text); when every image service fails, a stock clip is the
+    last resort."""
     i, choice, need = item
     spec = FORMAT_SPECS[r.job.format]
     path = r.workdir / f"clip_{i}.mp4"
     if choice is None:
         image = r.workdir / f"image_{i}.jpg"
         try:
-            r.ctx.providers.image.generate(_image_prompt(r, i), spec.orientation, image)
+            crop = _ai_image(r, i, refs, image)
         except (ProviderError, QuotaExhausted):
             query = r.script.scenes[i].search_query
             choice = r.ctx.providers.footage.find_clip(
@@ -167,7 +241,7 @@ def _scene_clip(r: Run, item: tuple[int, Any, float], used: frozenset[str]) -> t
             if choice is None:
                 raise
         else:
-            r.ctx.media.image_clip(image, path, need, spec.width, spec.height)
+            r.ctx.media.image_clip(image, path, need, spec.width, spec.height, crop=crop)
             return i, f"ai-{i}", path
     r.ctx.providers.footage.download(choice, path)
     return i, choice.id, path
@@ -182,7 +256,7 @@ def _image_prompt(r: Run, i: int) -> str:
         return (
             f"{r.script.characters} Story scene: {scene.search_query}. {scene.narration} "
             "Keep exactly the same characters, faces, clothes and art style as every other scene. "
-            "Cinematic digital illustration, warm storybook colours, detailed, expressive, 16:9 frame."
+            f"{STORY_STYLE}, detailed, 16:9 frame."
         ).strip()[:900]
     return (
         f'A single still frame from a YouTube video titled "{r.script.title}" about {r.job.topic}. '
@@ -223,9 +297,19 @@ def _music(job_id: str) -> Path | None:
     return tracks[int(hashlib.sha1(job_id.encode(), usedforsecurity=False).hexdigest(), 16) % len(tracks)]
 
 
+def _trailer_cuts(r: Run, voice: dict[str, Any]) -> list[SceneInput]:
+    """Story trailer: the chosen scenes as quick cuts for exactly as long as the voiced hook (+ its pause), so
+    the narration and captions stay in sync with the story that follows."""
+    hook, trailer = voice.get("hook"), r.script.trailer
+    if not hook or not trailer:
+        return []
+    each = (float(hook["duration"]) + SCENE_PAD) / len(trailer)
+    return [SceneInput(r.local(f"clip_{i}.mp4"), each) for i in trailer]
+
+
 def stage_render(r: Run) -> None:
     spec, voice = FORMAT_SPECS[r.job.format], r.artifacts("voice")
-    scenes = [
+    scenes = _trailer_cuts(r, voice) + [
         SceneInput(r.local(f"clip_{i}.mp4"), float(voice[str(i)]["duration"]) + SCENE_PAD)
         for i in range(len(r.script.scenes))
     ]

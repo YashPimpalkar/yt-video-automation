@@ -304,3 +304,16 @@ neon deploy --env .env.local                   # apply neon.ts
   `frontend/src/api/schema.ts` was regenerated. Files: `backend/app/schemas/out.py`, `frontend/src/lib/steps.ts`,
   `frontend/src/components/jobs/StepTracker.tsx`, `JobCard.tsx`. Tests first: `test_job_out.py`, `steps.test.ts`,
   `JobCard.test.tsx`. Docs: `dashboard.md`, `api.md`.
+- **2026-12-06** — Story videos keep the same characters and open with a trailer (user's request). The story script
+  now has a storyboard (`cast` up to 3 with a `look`, `setting`, per-scene `cast`, `trailer` scene indexes, a short
+  `hook`). Footage draws 512x512 reference pictures of the setting and cast once (Cloudflare FLUX.2 [klein] 4B, new
+  `ref_image` role, `REF_IMAGE_PROVIDER`), then each scene at 1024x512 from those references and crops it to 16:9.
+  Live test: faces, clothes and the shop stayed the same across scenes; klein's safety filter flagged about half of
+  the scenes with a 14-year-old character (none with only the adult), so a flag (`ContentFlagged`, which does not
+  drop the service) gets one retry with a seed, then the text-only image, then a stock clip, and the prompt prefers
+  adult or non-human main characters. The hook is voiced before scene 1 and the render opens with the trailer scenes
+  as quick cuts for exactly the hook's length. `JobOut.counts` counts scenes only. Files: `core/models.py`,
+  `core/errors.py`, `core/config.py`, `prompts/script_story.md`, `providers/image/cloudflare.py`,
+  `services/image_chain.py`, `services/context.py`, `stages/work.py`, `media/ffmpeg.py`, `media/runner.py`,
+  `app/schemas/out.py`. Tests first: `test_story_refs.py`, `test_pipeline.py`, `test_job_out.py`. Docs:
+  `footage.md`, `script.md`, `render.md`, `config.md`, `modules.md`.

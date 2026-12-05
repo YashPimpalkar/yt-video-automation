@@ -458,3 +458,122 @@ def test_story_scene_falls_back_to_a_stock_clip_when_no_image_service_works(
     assert job.stage != Stage.FOOTAGE and job.status != JobStatus.FAILED, job.error
     ids = [v["id"] for v in job.artifacts["footage"].values()]
     assert len(ids) == 3 and not any(i.startswith("ai-") for i in ids)  # Pixabay clips instead
+
+
+STORY_CAST = {
+    **STORY,
+    "hook": "One robot. One last chance.",
+    "setting": "An old repair shop full of radios.",
+    "cast": [{"name": "Mira", "look": "girl, curly red hair"}, {"name": "Bolt", "look": "robot dog"}],
+    "trailer": [2, 0],
+    "scenes": [
+        {**s, "cast": c} for s, c in zip(SCRIPT["scenes"], [["Mira"], ["Mira", "Bolt"], []], strict=True)
+    ],
+}
+
+
+class FakeRefImage:
+    """klein stand-in: logs (size, reference names, seed, prompt); flags prompts containing a marker."""
+
+    def __init__(self, calls: Calls, flag: str = "", flag_retry: bool = False) -> None:
+        self.calls, self.flag, self.flag_retry = calls, flag, flag_retry
+
+    def generate(
+        self, prompt: str, refs: list[Path], out: Path, *, width: int, height: int, seed: int | None = None
+    ) -> None:
+        from ytgen.core.errors import ContentFlagged
+
+        names = ",".join(p.name for p in refs)
+        self.calls.log.append(("ref_image", f"{width}x{height}|{names}|{seed}|{prompt}"))
+        if self.flag and self.flag in prompt and (seed is None or self.flag_retry):
+            raise ContentFlagged("cloudflare-image", "flagged")
+        out.write_bytes(b"png")
+
+
+class RecordingMedia(FakeMedia):
+    def __init__(self) -> None:
+        self.scenes: list[Any] = []
+
+    def render(self, **kwargs: Any) -> None:
+        self.scenes = kwargs["scenes"]
+        Path(kwargs["out"]).write_bytes(b"mp4")
+
+
+def _story_ctx(
+    settings: Settings, sf: sessionmaker[Session], tmp_path: Path, calls: Calls, ref: FakeRefImage
+) -> Context:
+    ctx = _footage_ctx(settings, sf, tmp_path, calls, FakeFootage(calls), FakeImage(calls))
+    llm = {"gemini": FakeLLM("gemini", calls, payload=STORY_CAST)}
+    return replace(ctx, providers=replace(ctx.providers, llm=llm, ref_image=ref), media=RecordingMedia())
+
+
+def test_story_scenes_are_drawn_from_setting_and_character_references(
+    settings: Settings, session_factory: sessionmaker[Session], tmp_path: Path
+) -> None:
+    calls = Calls()
+    ctx = _story_ctx(settings, session_factory, tmp_path, calls, FakeRefImage(calls))
+    job_id = new_job(session_factory, fmt="story")
+    run_job(job_id, ctx)
+    job = get(session_factory, job_id)
+    assert job.stage != Stage.FOOTAGE and job.status != JobStatus.FAILED, job.error
+    log = [p for role, p in calls.log if role == "ref_image"]
+    refs, scenes = log[:3], log[3:]
+    # one 512x512 reference each for the setting and the cast, drawn without references, stored for retries
+    assert all(r.startswith("512x512||None|") for r in refs)
+    assert "repair shop" in refs[0] and "Mira" in refs[1] and "Bolt" in refs[2]
+    assert set(job.artifacts["refs"]) == {"setting", "Mira", "Bolt"}
+    # each scene: 1024x512 with the setting plus only the characters in that scene, named by image number
+    by_scene = sorted(scenes, key=lambda s: s.split("|")[3])
+    assert len(scenes) == 3 and all(s.startswith("1024x512|") for s in scenes)
+    mira_bolt = next(s for s in scenes if "moonquakes" in s)
+    assert mira_bolt.split("|")[1] == "ref_setting.png,ref_Mira.png,ref_Bolt.png"
+    assert "image 1" in mira_bolt and "Mira" in mira_bolt and "image 2" in mira_bolt
+    assert any(s.split("|")[1] == "ref_setting.png" for s in by_scene)  # a scene with no characters
+    assert not any(role == "image" for role, _ in calls.log)  # text-only images not needed
+    assert {v["id"] for v in job.artifacts["footage"].values()} == {"ai-0", "ai-1", "ai-2"}
+
+
+def test_a_flagged_scene_is_retried_with_a_seed_then_drawn_without_references(
+    settings: Settings, session_factory: sessionmaker[Session], tmp_path: Path
+) -> None:
+    calls = Calls()
+    ctx = _story_ctx(settings, session_factory, tmp_path, calls, FakeRefImage(calls, flag="moonquakes"))
+    job_id = new_job(session_factory, fmt="story")
+    run_job(job_id, ctx)
+    flagged = [p for role, p in calls.log if role == "ref_image" and "moonquakes" in p]
+    assert [p.split("|")[2] for p in flagged] == ["None", "2"]  # retry once with a seed: it passes
+    assert not any(role == "image" for role, _ in calls.log)
+
+    calls2 = Calls()
+    ref = FakeRefImage(calls2, flag="moonquakes", flag_retry=True)
+    ctx = _story_ctx(settings, session_factory, tmp_path / "b", calls2, ref)
+    job_id = new_job(session_factory, fmt="story")
+    run_job(job_id, ctx)
+    job = get(session_factory, job_id)
+    assert job.status != JobStatus.FAILED, job.error
+    text_only = [p for role, p in calls2.log if role == "image"]
+    assert len(text_only) == 1 and "moonquakes" in text_only[0]  # then the text-only chain
+    assert job.artifacts["footage"]["1"]["id"] == "ai-1"
+
+
+def test_story_opens_with_a_trailer_of_its_scenes_over_the_voiced_hook(
+    settings: Settings, session_factory: sessionmaker[Session], tmp_path: Path
+) -> None:
+    calls = Calls()
+    ctx = _story_ctx(settings, session_factory, tmp_path, calls, FakeRefImage(calls))
+    job_id = new_job(session_factory, fmt="story")
+    run_job(job_id, ctx)
+    job = get(session_factory, job_id)
+    assert job.status != JobStatus.FAILED, job.error
+    assert job.artifacts["voice"]["hook"]["duration"] == 1.5
+    ctx.storage.get(f"jobs/{job_id}/narration.wav", tmp_path / "n.wav")
+    assert (tmp_path / "n.wav").read_bytes().startswith(b"wav:One robot. One last chance.")
+    scenes = ctx.media.scenes  # type: ignore[attr-defined]
+    assert [s.clip.name for s in scenes] == [
+        "clip_2.mp4",
+        "clip_0.mp4",
+        "clip_0.mp4",
+        "clip_1.mp4",
+        "clip_2.mp4",
+    ]
+    assert sum(s.duration for s in scenes[:2]) == pytest.approx(1.5 + 0.2)  # hook voice + pad

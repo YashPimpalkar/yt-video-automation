@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, ValidationInfo, field_validator
 
 Format = Literal["short", "long", "story"]
 Orientation = Literal["portrait", "landscape"]
@@ -70,10 +70,20 @@ FORMAT_SPECS: dict[str, FormatSpec] = {
 }
 
 
+MAX_CAST = 3  # klein takes 4 reference images: the setting + 3 characters
+MAX_TRAILER = 5  # trailer cuts before the story starts
+
+
+class CastMember(BaseModel):
+    name: str
+    look: str = ""  # what they look like, for the reference picture
+
+
 class Scene(BaseModel):
     narration: str
     search_query: str
     on_screen_text: str = ""
+    cast: list[str] = Field(default_factory=list)  # story: names of the cast members in the picture
 
     @field_validator("narration", "search_query")
     @classmethod
@@ -92,6 +102,22 @@ class Script(BaseModel):
     scenes: list[Scene] = Field(min_length=3)
     # Story mode: what the characters and the world look like, repeated in every image prompt so they match.
     characters: str = ""
+    # Story mode storyboard: main characters and place (drawn once as reference pictures for every scene), and
+    # the scenes shown as quick cuts under the hook before the story starts.
+    cast: list[CastMember] = Field(default_factory=list)
+    setting: str = ""
+    trailer: list[int] = Field(default_factory=list)
+
+    @field_validator("cast")
+    @classmethod
+    def _cast(cls, v: list[CastMember]) -> list[CastMember]:
+        return v[:MAX_CAST]
+
+    @field_validator("trailer")
+    @classmethod
+    def _trailer(cls, v: list[int], info: ValidationInfo) -> list[int]:
+        n = len(info.data.get("scenes") or [])
+        return list(dict.fromkeys(i for i in v if 0 <= i < n))[:MAX_TRAILER]
 
     @field_validator("title")
     @classmethod

@@ -1,16 +1,17 @@
 """Image services in order (IMAGE_PROVIDER, default Cloudflare then NVIDIA). A service that fails is skipped
-for the rest of the run, so a hung API costs one timeout, not one per scene. When every service fails the last
-error is raised (a quota error if any service was out of quota) and the footage stage uses a stock clip."""
+for the rest of the run, so a hung API costs one timeout, not one per scene. When every service fails the
+last error is raised (a quota error if any service was out of quota) and the footage stage uses a stock
+clip. A safety-filter flag (ContentFlagged) is about one picture, so it doesn't drop the service. The same
+chain wraps the reference-image service (REF_IMAGE_PROVIDER); arguments are passed through unchanged."""
 
 from __future__ import annotations
 
 import threading
-from pathlib import Path
 from typing import Any
 
 import httpx
 
-from ytgen.core.errors import ProviderError, QuotaExhausted
+from ytgen.core.errors import ContentFlagged, ProviderError, QuotaExhausted
 
 
 class ImageChain:
@@ -19,15 +20,17 @@ class ImageChain:
         self._dead: set[int] = set()
         self._lock = threading.Lock()  # footage fetches images from several threads
 
-    def generate(self, prompt: str, orientation: str, out: Path) -> None:
+    def generate(self, *args: Any, **kwargs: Any) -> None:
         errors: list[Exception] = []
         for i, service in enumerate(self.services):
             with self._lock:
                 if i in self._dead:
                     continue
             try:
-                service.generate(prompt, orientation, out)
+                service.generate(*args, **kwargs)
                 return
+            except ContentFlagged as e:
+                errors.append(e)
             except (ProviderError, QuotaExhausted, httpx.HTTPError) as e:
                 errors.append(e)
                 with self._lock:
