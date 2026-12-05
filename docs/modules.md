@@ -27,4 +27,5 @@ after `with_retries`), or `NotConfigured`. All HTTP goes through `providers/http
 
 - `tts/kokoro` — Kokoro-82M via `kokoro-onnx`, local CPU, Apache-2.0 weights; configured when `KOKORO_DIR` has the model files.
 
+- `image/cloudflare` — Cloudflare Workers AI FLUX.1-schnell (`api.cloudflare.com/.../ai/run/`), Apache-2.0 weights, 1024x1024 base64; needs `CLOUDFLARE_ACCOUNT_ID` + `CLOUDFLARE_API_TOKEN`. `services/image_chain.py` tries the image services in order and skips a dead one.
 - `image/nvidia` — NVIDIA-hosted FLUX.1-schnell (`ai.api.nvidia.com/v1/genai`), Apache-2.0 weights; needs `NVIDIA_API_KEY`.

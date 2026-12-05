@@ -51,12 +51,14 @@ class RegistryProviders(Providers):
             for t in settings.upload_target_list
             if registry.is_configured("upload", t, settings)
         }
-        name, _, model = settings.image_provider.partition(":")
-        image = (
+        from ytgen.services.image_chain import ImageChain
+
+        services = [
             registry.create("image", Pin(provider=name, model=model), settings)
+            for name, _, model in (p.strip().partition(":") for p in settings.image_provider.split(","))
             if name and registry.is_configured("image", name, settings)
-            else None
-        )
+        ]
+        image = ImageChain(services) if services else None
         super().__init__(footage=footage, image=image, uploaders=uploaders)
 
     def get(self, role: str, pin: Pin) -> Any:

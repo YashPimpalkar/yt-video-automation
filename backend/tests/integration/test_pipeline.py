@@ -435,3 +435,26 @@ def test_story_videos_draw_every_scene_with_the_same_characters(
     assert len(prompts) == 3
     assert all(p.startswith("Mira, a ten-year-old girl with curly red hair") for p in prompts)
     assert "It has moonquakes." in prompts[1]
+
+
+class DeadImage(FakeImage):
+    def generate(self, prompt: str, orientation: str, out: Path) -> None:
+        from ytgen.core.errors import ProviderError
+
+        self.calls.log.append(("image", prompt))
+        raise ProviderError("image", "all image services down")
+
+
+def test_story_scene_falls_back_to_a_stock_clip_when_no_image_service_works(
+    settings: Settings, session_factory: sessionmaker[Session], tmp_path: Path
+) -> None:
+    calls = Calls()
+    ctx = _footage_ctx(settings, session_factory, tmp_path, calls, FakeFootage(calls), DeadImage(calls))
+    story_llm = {"gemini": FakeLLM("gemini", calls, payload=STORY)}
+    ctx = replace(ctx, providers=replace(ctx.providers, llm=story_llm))
+    job_id = new_job(session_factory, fmt="story")
+    run_job(job_id, ctx)
+    job = get(session_factory, job_id)
+    assert job.stage != Stage.FOOTAGE and job.status != JobStatus.FAILED, job.error
+    ids = [v["id"] for v in job.artifacts["footage"].values()]
+    assert len(ids) == 3 and not any(i.startswith("ai-") for i in ids)  # Pixabay clips instead

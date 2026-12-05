@@ -292,4 +292,9 @@ neon deploy --env .env.local                   # apply neon.ts
   video (47 scenes) found two Gemini voice models already out of daily quota, each costing a pipeline run. Pipeline
   tests keep fake Gemini voices through `GEMINI_TTS` in `tests/conftest.py` (quota and re-voice logic stays tested).
   Tests first: `test_config.py`. Docs: `voice.md`, `config.md`.
-
+- **2026-12-06** — Image fallback order: Cloudflare Workers AI FLUX → NVIDIA FLUX → stock clip. NVIDIA FLUX was
+  hanging (120 s timeout × retries per scene), stalling story videos at the footage stage. New
+  `providers/image/cloudflare.py`, `services/image_chain.py` (dead-service skip), 45 s timeout + 1 retry in
+  `nvidia_flux.py`, `stages/work.py` `_scene_clip` falls back to a stock clip, `media/ffmpeg.py` blurred-fill image
+  clip (no crop of square images). Cloudflare secrets added to `pipeline.yml` and GitHub. Docs: `footage.md`,
+  `config.md`, `modules.md`.

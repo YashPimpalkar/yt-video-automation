@@ -23,7 +23,10 @@ clip with no matching tag is skipped (except for "abstract background"). The thu
 follows the footage.
 
 **AI images.** When no stock clip matches a scene (or only "abstract background" does), the scene gets a generated
-image (`IMAGE_PROVIDER`, default NVIDIA FLUX.1-schnell) shown with a slow zoom for the scene length.
+image (`IMAGE_PROVIDER`, a comma list tried in order: Cloudflare Workers AI FLUX.1-schnell, then NVIDIA FLUX.1-schnell)
+shown with a slow zoom over a blurred copy of itself, so a square image fills a 16:9 or 9:16 frame without
+cropping. A service that fails is skipped for the rest of the run; when none works, the scene falls back to a
+Pixabay/Pexels stock clip. Each image call times out after 45 s with one retry.
 Clips must also share a tag with the video topic (its subject); AI image prompts use the title, topic and the
 scene narration.
 

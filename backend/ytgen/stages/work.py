@@ -142,19 +142,35 @@ def stage_footage(r: Run) -> None:
         todo.append((i, choice, need))
 
     def fetch(item: tuple[int, Any, float]) -> tuple[int, str, Path]:
-        i, choice, need = item
-        path = r.workdir / f"clip_{i}.mp4"
-        if choice is None:  # no on-topic stock clip: generated image as a slow-zoom clip
-            image = r.workdir / f"image_{i}.jpg"
-            r.ctx.providers.image.generate(_image_prompt(r, i), spec.orientation, image)
-            r.ctx.media.image_clip(image, path, need, spec.width, spec.height)
-            return i, f"ai-{i}", path
-        r.ctx.providers.footage.download(choice, path)
-        return i, choice.id, path
+        return _scene_clip(r, item, frozenset(used))
 
     with ThreadPoolExecutor(max_workers=r.settings.download_concurrency) as pool:
         for i, clip_id, path in pool.map(fetch, todo):
             r.record("footage", str(i), {"id": clip_id, "key": r.save(f"clip_{i}.mp4", path)})
+
+
+def _scene_clip(r: Run, item: tuple[int, Any, float], used: frozenset[str]) -> tuple[int, str, Path]:
+    """One scene's clip: the stock clip chosen, or an AI image as a slow-zoom clip (Cloudflare, then NVIDIA);
+    when every image service fails, a stock clip is the last resort."""
+    i, choice, need = item
+    spec = FORMAT_SPECS[r.job.format]
+    path = r.workdir / f"clip_{i}.mp4"
+    if choice is None:
+        image = r.workdir / f"image_{i}.jpg"
+        try:
+            r.ctx.providers.image.generate(_image_prompt(r, i), spec.orientation, image)
+        except (ProviderError, QuotaExhausted):
+            query = r.script.scenes[i].search_query
+            choice = r.ctx.providers.footage.find_clip(
+                query, spec.orientation, need, set(used), topic=r.job.topic
+            )
+            if choice is None:
+                raise
+        else:
+            r.ctx.media.image_clip(image, path, need, spec.width, spec.height)
+            return i, f"ai-{i}", path
+    r.ctx.providers.footage.download(choice, path)
+    return i, choice.id, path
 
 
 def _image_prompt(r: Run, i: int) -> str:

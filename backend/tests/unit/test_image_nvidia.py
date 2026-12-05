@@ -9,7 +9,7 @@ import pytest
 import respx
 
 from ytgen.core.config import Settings
-from ytgen.core.errors import QuotaExhausted
+from ytgen.core.errors import ProviderError, QuotaExhausted
 from ytgen.core.models import Pin
 from ytgen.media.ffmpeg import build_image_clip_cmd
 from ytgen.providers import registry
@@ -58,3 +58,16 @@ def test_image_clip_is_a_slow_zoom_of_the_scene_length(tmp_path: Path) -> None:
     joined = " ".join(cmd)
     assert "zoompan" in joined and "s=1080x1920" in joined and "-t 6.500" in joined
     assert cmd[-1] == str(tmp_path / "c.mp4")
+
+
+@respx.mock
+def test_nvidia_gives_up_fast_when_the_service_hangs(tmp_path: Path) -> None:
+    # A hung service must not hold a scene for minutes: few attempts, short timeout.
+    registry.load_all()
+    route = respx.post(URL).mock(side_effect=httpx.ReadTimeout("hang"))
+    s = Settings(database_url="sqlite://", nvidia_api_key="nvapi-test")
+    img = registry.create("image", Pin(provider="nvidia", model="black-forest-labs/flux.1-schnell"), s)
+    with pytest.raises(ProviderError):
+        img.generate("x", "landscape", tmp_path / "a.jpg")
+    assert route.call_count <= 2
+    assert route.calls.last.request.extensions["timeout"]["read"] <= 60

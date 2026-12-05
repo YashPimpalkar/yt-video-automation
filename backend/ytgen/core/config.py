@@ -62,6 +62,8 @@ class Settings(BaseSettings):
     gemini_api_key: str | None = None
     groq_api_key: str | None = None
     nvidia_api_key: str | None = None  # build.nvidia.com free endpoints (nvapi-...)
+    cloudflare_account_id: str | None = None  # Workers AI images (free daily allowance)
+    cloudflare_api_token: str | None = None
     pexels_api_key: str | None = None
     pixabay_api_key: str | None = None
     yt_client_secret_json: str | None = None
@@ -76,7 +78,10 @@ class Settings(BaseSettings):
     )
     # No Groq Orpheus: Canopy Labs terms are personal/non-commercial use (see AGENTS.md rule 10).
     # AI image for scenes with no matching stock clip (provider:model); "" turns it off.
-    image_provider: str = "nvidia:black-forest-labs/flux.1-schnell"
+    # Tried in order; a failing service is skipped for the run; if all fail the scene gets a stock clip.
+    image_provider: str = (
+        "cloudflare:@cf/black-forest-labs/flux-1-schnell,nvidia:black-forest-labs/flux.1-schnell"
+    )
     kokoro_dir: Path = Path("/opt/kokoro")  # Kokoro-82M model + voices (baked into the Docker image)
     # Kokoro first: no API quota. Gemini voices can be added back, e.g.
     # "gemini:gemini-3.8-flash-tts:Kore,kokoro:kokoro-82m:af_heart,piper".

@@ -13,7 +13,8 @@ Read by `backend/ytgen/core/config.py` (`Settings`) from env, then `.env.local`,
 | `LLM_PROVIDERS` ✎ | `gemini:gemini-3.5-flash,groq:openai/gpt-oss-120b,nvidia:nvidia/nemotron-3.5-super-vl-120b-a12b,nvidia:nvidia/nemotron-3.5-lightning-30b-a3b` | priority list `provider:model`; one provider may appear with several models |
 | `TTS_PROVIDERS` ✎ | `kokoro:kokoro-82m:af_heart,piper` | `provider:model:voice`; Gemini voices can be listed first again (see voice.md) |
 | `KOKORO_DIR` | `/opt/kokoro` | Kokoro model + voices folder |
-| `IMAGE_PROVIDER` | `nvidia:black-forest-labs/flux.1-schnell` | AI image for scenes with no on-topic clip; empty = off |
+| `IMAGE_PROVIDER` | `cloudflare:@cf/black-forest-labs/flux-1-schnell,nvidia:black-forest-labs/flux.1-schnell` | AI image services tried in order (then a stock clip); empty = off |
+| `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` | — | Cloudflare Workers AI (free 10k neurons/day); token needs Workers AI read/edit |
 | `CAPTIONS_PROVIDERS` ✎ | `groq:whisper-large-v3-turbo,local:base` | word timestamps |
 | `FOOTAGE_PROVIDER` ✎ | `pixabay` | `pixabay`, `pexels` or `veo` (paid) |
 | `PIXABAY_API_KEY` / `PEXELS_API_KEY` | — | footage keys |

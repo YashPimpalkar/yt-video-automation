@@ -7,6 +7,8 @@ import base64
 from dataclasses import dataclass
 from pathlib import Path
 
+import httpx
+
 from ytgen.core.config import Settings
 from ytgen.core.errors import ProviderError
 from ytgen.core.models import Pin
@@ -17,6 +19,7 @@ GENAI = "https://ai.api.nvidia.com/v1/genai"
 DEFAULT_MODEL = "black-forest-labs/flux.1-schnell"
 SIZES = {"portrait": (768, 1344), "landscape": (1344, 768)}
 STYLE = "photorealistic, cinematic lighting, sharp focus, no text, no watermark"
+TIMEOUT = httpx.Timeout(45, connect=10)  # a hung service must not hold a scene for minutes
 
 
 @dataclass
@@ -32,6 +35,7 @@ class NvidiaImage:
                 f"{GENAI}/{self.model}",
                 headers={"Authorization": f"Bearer {self.api_key}", "Accept": "application/json"},
                 json={"prompt": f"{prompt}, {STYLE}"[:1000], "width": width, "height": height, "steps": 4},
+                timeout=TIMEOUT,
             )
             raise_for_api("nvidia-image", resp)
             artifacts = resp.json().get("artifacts") or [{}]
@@ -39,7 +43,7 @@ class NvidiaImage:
                 raise ProviderError("nvidia-image", f"no image returned ({artifacts[0].get('finishReason')})")
             return base64.b64decode(artifacts[0]["base64"])
 
-        out.write_bytes(with_retries(call))
+        out.write_bytes(with_retries(call, attempts=2))
 
 
 @register("image", "nvidia", configured=lambda s: bool(s.nvidia_api_key))
