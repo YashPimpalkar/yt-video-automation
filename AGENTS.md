@@ -287,4 +287,9 @@ neon deploy --env .env.local                   # apply neon.ts
   "open video" links become private Drive links; Quotas shows the Drive account's use and limit. Tests first:
   `test_drive_storage.py`, `test_drive_folder.py`, `test_story_format.py`, `test_pipeline.py`, `test_api.py`,
   `videoFormats.test.ts`. Docs: `config.md`, `script.md`, `footage.md`, `database.md`.
+- **2026-12-05** — Voice is Kokoro only (user's request): default `TTS_PROVIDERS` is now `kokoro:kokoro-82m:af_heart,
+  piper`, and the live dashboard setting was set to the same value so running jobs use it at once. Why: the first story
+  video (47 scenes) found two Gemini voice models already out of daily quota, each costing a pipeline run. Pipeline
+  tests keep fake Gemini voices through `GEMINI_TTS` in `tests/conftest.py` (quota and re-voice logic stays tested).
+  Tests first: `test_config.py`. Docs: `voice.md`, `config.md`.
 

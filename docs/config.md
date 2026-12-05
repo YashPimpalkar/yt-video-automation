@@ -11,7 +11,7 @@ Read by `backend/ytgen/core/config.py` (`Settings`) from env, then `.env.local`,
 | `STORAGE` | `drive` | where work files and videos live: `drive` (Google Drive `<root>/ytgen-work/`, when Drive is configured) or `bucket`; with `drive`, older files are still read from the bucket |
 | `STORAGE_BUCKET`, `AWS_ENDPOINT_URL_S3` (+ AWS keys) | `videos` | Neon Object Storage; unset → local `WORK_DIR` |
 | `LLM_PROVIDERS` ✎ | `gemini:gemini-3.5-flash,groq:openai/gpt-oss-120b,nvidia:nvidia/nemotron-3.5-super-vl-120b-a12b,nvidia:nvidia/nemotron-3.5-lightning-30b-a3b` | priority list `provider:model`; one provider may appear with several models |
-| `TTS_PROVIDERS` ✎ | four Gemini TTS models (see voice.md), then `piper` | `provider:model:voice` |
+| `TTS_PROVIDERS` ✎ | `kokoro:kokoro-82m:af_heart,piper` | `provider:model:voice`; Gemini voices can be listed first again (see voice.md) |
 | `KOKORO_DIR` | `/opt/kokoro` | Kokoro model + voices folder |
 | `IMAGE_PROVIDER` | `nvidia:black-forest-labs/flux.1-schnell` | AI image for scenes with no on-topic clip; empty = off |
 | `CAPTIONS_PROVIDERS` ✎ | `groq:whisper-large-v3-turbo,local:base` | word timestamps |

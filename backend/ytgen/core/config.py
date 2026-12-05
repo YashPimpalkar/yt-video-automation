@@ -78,11 +78,9 @@ class Settings(BaseSettings):
     # AI image for scenes with no matching stock clip (provider:model); "" turns it off.
     image_provider: str = "nvidia:black-forest-labs/flux.1-schnell"
     kokoro_dir: Path = Path("/opt/kokoro")  # Kokoro-82M model + voices (baked into the Docker image)
-    tts_providers: str = (
-        "gemini:gemini-3.8-flash-tts:Kore,gemini:gemini-3.8-flash-lite-tts:Kore,"
-        "gemini:gemini-3.1-flash-tts-preview:Kore,gemini:gemini-2.5-flash-preview-tts:Kore,"
-        "kokoro:kokoro-82m:af_heart,piper"
-    )
+    # Kokoro first: no API quota. Gemini voices can be added back, e.g.
+    # "gemini:gemini-3.8-flash-tts:Kore,kokoro:kokoro-82m:af_heart,piper".
+    tts_providers: str = "kokoro:kokoro-82m:af_heart,piper"
     captions_providers: str = "groq:whisper-large-v3-turbo,local:base"
     footage_provider: str = "pixabay"  # pixabay | pexels | veo
     veo_model: str | None = None  # e.g. veo-3.1-generate-preview; paid, off by default

@@ -21,16 +21,10 @@ def test_settings_defaults_are_free_providers() -> None:
         "nvidia/nemotron-3.5-super-vl-120b-a12b",
         "nvidia/nemotron-3.5-lightning-30b-a3b",
     ]
-    assert s.tts_refs[0].provider == "gemini"
+    # Kokoro only (user's choice, 2026-12-05): runs in the container, no quota, never waits for Gemini.
     # Groq Orpheus (Canopy Labs) terms are personal/non-commercial use: never a default channel voice.
-    assert [r.provider for r in s.tts_refs] == ["gemini"] * 4 + ["kokoro", "piper"]
-    # Each Gemini TTS model has its own free daily quota: when one runs out, new videos use the next.
-    assert [r.model for r in s.tts_refs][:4] == [
-        "gemini-3.8-flash-tts",
-        "gemini-3.8-flash-lite-tts",
-        "gemini-3.1-flash-tts-preview",
-        "gemini-2.5-flash-preview-tts",
-    ]
+    assert [r.provider for r in s.tts_refs] == ["kokoro", "piper"]
+    assert (s.tts_refs[0].model, s.tts_refs[0].voice) == ("kokoro-82m", "af_heart")
     assert s.captions_refs[0].model == "whisper-large-v3-turbo"
     assert s.publish_mode == "review"
     assert s.drive_backup == "always"  # every video is copied to Drive, before YouTube

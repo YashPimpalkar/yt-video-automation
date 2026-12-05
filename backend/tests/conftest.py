@@ -33,6 +33,13 @@ def _no_real_sleep(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("ytgen.providers.http.time.sleep", lambda _s: None)
 
 
+GEMINI_TTS = (
+    "gemini:gemini-3.8-flash-tts:Kore,gemini:gemini-3.8-flash-lite-tts:Kore,"
+    "gemini:gemini-3.1-flash-tts-preview:Kore,gemini:gemini-2.5-flash-preview-tts:Kore,"
+    "kokoro:kokoro-82m:af_heart,piper"
+)
+
+
 @pytest.fixture
 def settings(tmp_path: Path) -> Settings:
     return Settings(
@@ -41,6 +48,8 @@ def settings(tmp_path: Path) -> Settings:
         gemini_api_key="test-gemini",
         groq_api_key="test-groq",
         pexels_api_key="test-pexels",
+        # The default voice is Kokoro only; pipeline tests use fake Gemini voices to exercise quota handling.
+        tts_providers=GEMINI_TTS,
     )
 
 
