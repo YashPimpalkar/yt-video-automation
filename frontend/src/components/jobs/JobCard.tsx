@@ -3,6 +3,7 @@ import { useMe } from "../../auth/context";
 import { pinnedLabel, relativeTime } from "../../lib/format";
 import { actionsFor, HAS_VIDEO, type JobAction } from "../../lib/status";
 import { Button, StatusBadge } from "../ui";
+import { StepTracker } from "./StepTracker";
 
 const linkClass = "text-sm text-red-600 hover:underline";
 
@@ -63,11 +64,7 @@ export function JobCard({
         </div>
         <StatusBadge status={job.status} />
       </div>
-      {job.status === "running" && (
-        <div className="h-1.5 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
-          <div className="h-full bg-red-600 transition-all" style={{ width: `${job.progress}%` }} />
-        </div>
-      )}
+      <StepTracker job={job} />
       {job.waiting_api && (
         <p className="text-xs text-amber-700 dark:text-amber-300">
           Waiting for {job.waiting_api} · resumes {relativeTime(job.resume_at)}

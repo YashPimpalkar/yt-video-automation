@@ -14,7 +14,7 @@
 | POST | `/api/topics/suggest` | `topics.suggest` |
 | POST | `/api/topics/{id}/accept`, `/reject` | `topics.manage` |
 | POST | `/api/scripts` | `script.generate` |
-| GET | `/api/jobs`, `/api/jobs/{id}` | own jobs; all with `jobs.view_all` |
+| GET | `/api/jobs`, `/api/jobs/{id}` | own jobs; all with `jobs.view_all`. Each job has `counts` (scenes voiced/drawn, 1 per finished file) for the step tracker |
 | PUT | `/api/jobs/{id}/script` | `script.edit` |
 | POST | `/api/jobs/{id}/render`, `/retry` | `video.render` |
 | POST | `/api/jobs/{id}/upload` | `video.upload` |

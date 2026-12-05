@@ -19,6 +19,7 @@ const job: Job = {
   waiting_api: null,
   error: null,
   youtube_id: "abc123",
+  counts: {},
   drive_url: null,
   created_at: "2026-12-03T10:00:00Z",
   updated_at: "2026-12-03T10:00:00Z",
@@ -63,7 +64,7 @@ describe("<JobCard>", () => {
         />
       </MeContext.Provider>,
     );
-    expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.queryByRole("button", { name: /Approve|Reject|Retry|Upload|Render/ })).toBeNull();
     expect(screen.getByText(/gemini:gemini-3.8-flash-tts/)).toBeInTheDocument();
   });
   it("offers a preview only once a video exists", async () => {
@@ -81,5 +82,33 @@ describe("<JobCard>", () => {
       </MeContext.Provider>,
     );
     expect(screen.queryByRole("button", { name: "Preview" })).toBeNull();
+  });
+  it("shows the 7 steps and expands to a detail table", async () => {
+    const scenes = Array.from({ length: 4 }, () => ({ narration: "x", search_query: "y" }));
+    render(
+      <MeContext.Provider value={me([])}>
+        <JobCard
+          job={{
+            ...job,
+            status: "running",
+            stage: "footage",
+            counts: { voice: 4, footage: 2 },
+            script: { title: "Moon drift", description: "", tags: [], scenes },
+          }}
+          onAction={() => {}}
+        />
+      </MeContext.Provider>,
+    );
+    const steps = screen.getByRole("list", { name: "Pipeline steps" });
+    expect(steps.querySelectorAll("li")).toHaveLength(7);
+    expect(screen.getByText("Step 3 of 7 · Pictures")).toBeInTheDocument();
+    expect(screen.queryByRole("table")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: /Show steps/ }));
+    const table = screen.getByRole("table");
+    expect(table).toHaveTextContent("Pictures");
+    expect(table).toHaveTextContent("2/4 scenes");
+    expect(table).toHaveTextContent("Running");
+    await userEvent.click(screen.getByRole("button", { name: /Hide steps/ }));
+    expect(screen.queryByRole("table")).toBeNull();
   });
 });

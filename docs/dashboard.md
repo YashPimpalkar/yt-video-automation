@@ -12,7 +12,7 @@ column (`grid-cols-1`, i.e. `minmax(0,1fr)`, so long titles truncate instead of 
 | `src/lib/` | `permissions.ts` (mirrors backend list, `navFor`), `status.ts` (labels, tones, `actionsFor`), `format.ts`, `forms.ts` |
 | `src/components/overview/` | `Quotas.tsx`: Overview's Quotas card (blocked services, YouTube uploads, storage) |
 | `src/pages/` | Overview, Topics, Scripts (+ `ScriptEditor`), Videos, Users (admin), Settings (admin), `LoginForm` — lazy-loaded |
-| `src/components/` | `layout/Shell`, `jobs/JobCard` + `JobList`, `ui/` primitives |
+| `src/components/` | `layout/Shell`, `jobs/JobCard` + `JobList` + `StepTracker`, `ui/` primitives |
 
 Permissions only hide UI; the API enforces them. Pages: Topics (`topics.view`), Scripts (`script.generate`), Videos
 (everyone, own jobs unless `jobs.view_all`), Users (`users.manage`), Settings (`settings.manage`).
@@ -46,6 +46,12 @@ to Neon Auth trusted domains and to `CORS_ORIGINS` of the `ops` function (`neon 
 
 Tests: `npm test -w frontend` (Vitest + Testing Library): permissions, status actions, API client, token cache,
 `<Can>`, `<Shell>` nav, `<LoginForm>`, `<JobCard>`, form helpers.
+
+Job cards show a **step tracker**: 7 horizontal checkpoints (Script, Voice, Pictures, Captions, Render, Thumbnail,
+Upload) coloured done / running / waiting for quota / failed / not started, with "Step x of 7" under them. **Show
+steps** opens a table with each step's status and detail (scenes voiced or drawn out of the total, file ready, Drive /
+YouTube). The states come from the job's `stage` and `status`, the details from `JobOut.counts` (`src/lib/steps.ts`).
+Dot labels show only when the card is wide enough (container query), so narrow cards keep just the dots.
 
 Job cards show **Reject** on rendered and awaiting-approval videos (needs `video.approve`, asks to confirm); rejected
 jobs are listed under **Failed**.

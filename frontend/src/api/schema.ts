@@ -472,6 +472,13 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+            /**
+             * Counts
+             * @description Per-step progress for the dashboard: scenes voiced/drawn, plus 1 per finished file.
+             */
+            readonly counts: {
+                [key: string]: number;
+            };
         };
         /** Me */
         Me: {

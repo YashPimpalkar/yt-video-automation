@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field, computed_field
 
 
 class Me(BaseModel):
@@ -57,6 +57,15 @@ class JobOut(BaseModel):
     drive_url: str | None
     created_at: datetime
     updated_at: datetime
+    artifacts: dict[str, Any] | None = Field(default=None, exclude=True)  # storage keys stay server-side
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def counts(self) -> dict[str, int]:
+        """Per-step progress for the dashboard: scenes voiced/drawn, plus 1 per finished file."""
+        arts = self.artifacts or {}
+        out = {k: len(arts.get(k) or {}) for k in ("voice", "footage") if arts.get(k)}
+        return out | {name: 1 for name in arts.get("files") or {}}
 
 
 class Health(BaseModel):

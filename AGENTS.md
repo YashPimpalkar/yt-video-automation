@@ -298,3 +298,9 @@ neon deploy --env .env.local                   # apply neon.ts
   `nvidia_flux.py`, `stages/work.py` `_scene_clip` falls back to a stock clip, `media/ffmpeg.py` blurred-fill image
   clip (no crop of square images). Cloudflare secrets added to `pipeline.yml` and GitHub. Docs: `footage.md`,
   `config.md`, `modules.md`.
+- **2026-12-06** — Step tracker on job cards (user's request): horizontal checkpoints 1–7 (Script → Upload) replace
+  the progress bar, and **Show steps** expands a table with each step's status and detail. `JobOut` gets a computed
+  `counts` (scenes voiced/drawn, 1 per finished file; raw `artifacts` stay out of the API) and
+  `frontend/src/api/schema.ts` was regenerated. Files: `backend/app/schemas/out.py`, `frontend/src/lib/steps.ts`,
+  `frontend/src/components/jobs/StepTracker.tsx`, `JobCard.tsx`. Tests first: `test_job_out.py`, `steps.test.ts`,
+  `JobCard.test.tsx`. Docs: `dashboard.md`, `api.md`.
