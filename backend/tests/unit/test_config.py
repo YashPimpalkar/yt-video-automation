@@ -33,6 +33,7 @@ def test_settings_defaults_are_free_providers() -> None:
     ]
     assert s.captions_refs[0].model == "whisper-large-v3-turbo"
     assert s.publish_mode == "review"
+    assert s.drive_backup == "always"  # every video is copied to Drive, before YouTube
     assert s.format_list == ["short", "long"]
 
 

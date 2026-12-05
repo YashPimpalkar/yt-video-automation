@@ -92,7 +92,7 @@ class Settings(BaseSettings):
     formats: str = "short,long"
     publish_mode: Literal["review", "auto"] = "review"
     require_upload_request: bool = False
-    drive_backup: Literal["fallback", "always"] = "fallback"
+    drive_backup: Literal["fallback", "always"] = "always"
     videos_per_day: int = Field(default=2, ge=0, le=20)
     niche: str = ""
     language: str = "en"

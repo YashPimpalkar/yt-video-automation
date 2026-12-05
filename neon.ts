@@ -20,7 +20,7 @@ export default defineConfig({
     },
   },
   triggers: {
-    "hourly-tick": { type: "schedule", function: "ops", cron: "7 * * * *", functionPath: "/tick" },
+    "hourly-tick": { type: "schedule", function: "ops", cron: "*/15 * * * *", functionPath: "/tick" },
   },
   buckets: {
     // Finished videos, thumbnails and per-scene work files (private; the API hands out presigned URLs).

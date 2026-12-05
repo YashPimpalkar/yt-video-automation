@@ -264,6 +264,8 @@ def stage_upload(r: Run) -> JobStatus:
             JobStatus.UPLOAD_FAILED if plan.drive_copy else JobStatus.RENDERED,
             None if plan.drive_copy else "no upload target configured",
         )
+    if plan.drive_copy:
+        _drive_copy(r, video, thumb)  # Drive first: a safe copy exists before YouTube is tried
     try:
         result = ups["youtube"].upload(video, thumb, r.script, plan.youtube_privacy, None)
     except QuotaExhausted:
@@ -274,6 +276,4 @@ def stage_upload(r: Run) -> JobStatus:
         _drive_copy(r, video, thumb)
         raise Halt(JobStatus.UPLOAD_FAILED, str(e)) from e
     r.job.youtube_id = result.ref
-    if plan.drive_copy:
-        _drive_copy(r, video, thumb)
     return JobStatus.PUBLISHED if plan.youtube_privacy == "public" else JobStatus.AWAITING_APPROVAL

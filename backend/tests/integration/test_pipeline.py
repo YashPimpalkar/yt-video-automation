@@ -101,7 +101,7 @@ def test_full_run_review_mode_uploads_private(
     assert job.stage == Stage.DONE
     assert job.youtube_id == "youtube-id"
     assert ("upload", "youtube:private") in calls.log
-    assert not any(c == ("upload", "drive:private") for c in calls.log)
+    assert ("upload", "drive:private") in calls.log  # DRIVE_BACKUP=always (default): Drive copy too
     assert job.pinned["llm"]["provider"] == "gemini"
     assert job.pinned["tts"]["provider"] == "gemini"
     assert ctx.storage.exists(f"jobs/{job_id}/final.mp4")
@@ -395,3 +395,17 @@ def test_without_an_image_provider_generic_clips_are_kept(
     job_id = new_job(session_factory)
     run_job(job_id, ctx)
     assert get(session_factory, job_id).artifacts["footage"]["1"]["id"] == "moon surface-1"
+
+
+def test_drive_copy_is_made_before_youtube_upload(
+    settings: Settings, session_factory: sessionmaker[Session], tmp_path: Path
+) -> None:
+    calls = Calls()
+    drive, yt = FakeUploader("drive", calls), FakeUploader("youtube", calls)
+    ctx = make_ctx(settings, session_factory, tmp_path, calls, youtube=yt, drive=drive)
+    job_id = new_job(session_factory)
+    run_job(job_id, ctx)
+    uploads = [t for kind, t in calls.log if kind == "upload"]
+    assert uploads == ["drive:private", "youtube:private"]
+    job = get(session_factory, job_id)
+    assert job.drive_url == "https://drive/x" and job.youtube_id == "youtube-id"

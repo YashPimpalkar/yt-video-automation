@@ -255,3 +255,18 @@ neon deploy --env .env.local                   # apply neon.ts
   `footage.md`.
 - **2026-12-04** — Local worker now checks for work every 60 s (was 10 min): queued videos sat idle for up to 10
   minutes with nothing running. File: `docker-compose.yml`.
+- **2026-12-05** — Why the cloud didn't take over: GitHub runs scheduled workflows only when it has capacity (the
+  `*/15` cron ran 4 times in a day), and the Neon `hourly-tick` trigger that dispatches the pipeline had no
+  `GITHUB_DISPATCH_TOKEN` (and the one in `backend/.env.vercel` answers 401). Neon trigger now every 15 min
+  (`neon.ts`); `.env.local` has `GITHUB_REPO` and an empty `GITHUB_DISPATCH_TOKEN=` for a new fine-grained token
+  (Actions: read and write), then `neon deploy --env .env.local` and the same token in Vercel. Docs: `github-actions.md`.
+- **2026-12-05** — Cloud takeover done: fine-grained token (this repo only, Actions read and write) saved in the
+  gitignored `.env.local` / `backend/.env.vercel`; `neon deploy --env .env.local` applied the 15-min `hourly-tick`
+  trigger; a test dispatch (204) ran green on GitHub. The local docker worker is stopped (`docker compose --profile
+  worker stop worker`; it stays stopped after reboot). The same token must be in the Vercel API env for the dashboard's
+  Run buttons. Architecture diagram updated (15-min trigger, NVIDIA, Kokoro, AI images). Docs: `architecture.md`.
+- **2026-12-05** — Upload order is now Drive first, then YouTube (user's request). `DRIVE_BACKUP` default is `always`
+  (was `fallback`), and `stage_upload` makes the Drive copy before the YouTube upload, so a safe copy exists even if
+  YouTube fails; a Drive error doesn't stop the YouTube upload. `fallback` on the dashboard still means Drive only when
+  YouTube fails. Tests first: `test_pipeline.py::test_drive_copy_is_made_before_youtube_upload`, `test_config.py`
+  (the full-run test now expects the Drive copy). Docs: `drive-fallback.md`, `config.md`, `architecture.md`.

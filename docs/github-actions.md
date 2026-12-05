@@ -24,3 +24,7 @@ Fine-grained token with **Actions: Read and write** on this repo only, stored as
 
 **Secrets in one step.** `gh secret set -f backend/.env.github` (gitignored file with the 12 pipeline secrets), then
 `gh variable set DRIVE_FOLDER_ID --body <folder id>`. The pipeline runs every 15 min and on each dashboard Render/Upload.
+
+**Reliable schedule.** GitHub delays or skips `schedule` runs under load, so the Neon `hourly-tick` trigger
+(every 15 min) dispatches `pipeline.yml` too. It needs `GITHUB_DISPATCH_TOKEN` (fine-grained, this repo, Actions:
+read and write) in `.env.local` before `neon deploy`, and in the Vercel API env for the dashboard buttons.

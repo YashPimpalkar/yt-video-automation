@@ -23,11 +23,13 @@ flowchart LR
   API -->|verify JWT| AUTH
   API --> PG
   API -->|workflow_dispatch| W
-  FN -->|hourly cron → dispatch| W
+  FN -->|cron every 15 min → dispatch| W
   W --> PG
   W --> S3
-  W --> LLM[Gemini / Groq]
-  W --> PX[Pixabay]
+  W --> LLM[Gemini / Groq / NVIDIA<br/>script LLMs]
+  W --> TTS[Gemini TTS<br/>Kokoro backup]
+  W --> PX[Pixabay / Pexels]
+  W --> IMG[NVIDIA FLUX<br/>AI images]
   W --> YT[YouTube]
   W --> GD[Google Drive]
 ```
@@ -36,7 +38,7 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-  T[topic] --> SC[script<br/>LLM] --> V[voice<br/>TTS per scene] --> F[footage<br/>Pixabay] --> C[captions<br/>Whisper] --> R[render<br/>one FFmpeg pass] --> TH[thumbnail] --> U[upload<br/>YouTube → Drive]
+  T[topic] --> SC[script<br/>LLM] --> V[voice<br/>TTS per scene] --> F[footage<br/>Pixabay or AI image] --> C[captions<br/>Whisper] --> R[render<br/>one FFmpeg pass] --> TH[thumbnail] --> U[upload<br/>Drive → YouTube]
 ```
 
 Each stage is a function in `backend/ytgen/stages/work.py`, picked from `STAGES` in `services/pipeline.py`. A job keeps
